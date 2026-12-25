@@ -33,14 +33,14 @@ How it works in detail: [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 1. Extract the archive anywhere, for example to Downloads.
 2. Double-click **Install-Windows.bat** in the extracted folder.
 
-It finds the game in your Steam libraries and copies `KCDGrassFix.asi`, `KCDWater.asi` and `version.dll` to `Bin\Win64`. If it can't find the game, drag the game folder onto `Install-Windows.bat`. Windows needs no launch options.
+It finds Steam, GOG and Epic copies of the game and puts `KCDGrassFix.asi`, `KCDWater.asi` and `version.dll` next to `KingdomCome.exe`: `Bin\Win64`, on Epic `Bin\Win64MasterMasterEpicPGO`. If it can't find the game, drag the game folder onto `Install-Windows.bat`. Windows needs no launch options.
 
 ### Steam Deck / Linux
 1. Switch to Desktop Mode and extract the archive anywhere, for example to Downloads.
 2. Exit Steam: right-click the Steam icon in the taskbar > Exit Steam.
 3. Right-click an empty spot in the extracted folder > Open Terminal Here, type `bash Install-Linux-SteamDeck.sh` and press Enter.
 
-It finds the game in every Steam library (SD card included, also Flatpak Steam) and in `~/Games` (Heroic, Lutris), copies the three files to `Bin/Win64` and tells Proton to load `version.dll` from the game folder (otherwise Proton uses its own built-in `version.dll` and the fix does not load). It does that in two places, and either one is enough:
+It finds the game in every Steam library (SD card included, also Flatpak Steam) in Heroic and in `~/Games`, copies the three files to `Bin/Win64` and tells Proton to load `version.dll` from the game folder (otherwise Proton uses its own built-in `version.dll` and the fix does not load). It does that in two places, and either one is enough:
 
 - the game's Steam launch options get `WINEDLLOVERRIDES="version=n,b"` in front of what is already there. Steam must be closed for this, because it rewrites its settings when it exits. If Steam is still running, the installer asks you to close it, or you can skip that step;
 - the game's Proton prefix gets the same setting (works without closing Steam, once the game has been started at least once).
@@ -49,7 +49,7 @@ If neither was possible, the installer says so and shows the exact launch option
 
 ### By hand (no script)
 In the game folder (Steam: right-click the game > Manage > Browse local files):
-1. Copy `install\KCDGrassFix.asi`, `install\KCDWater.asi` and `install\version.dll` into `Bin\Win64` (the folder with `KingdomCome.exe`). With [Native DLSS Support](https://github.com/qahtni/kcd1-dlss) installed, leave `KCDGrassFix.asi` out: that mod already contains the grass fix.
+1. Copy `install\KCDGrassFix.asi`, `install\KCDWater.asi` and `install\version.dll` into `Bin\Win64`, on Epic `Bin\Win64MasterMasterEpicPGO` (the folder with `KingdomCome.exe`). With [Native DLSS Support](https://github.com/qahtni/kcd1-dlss) installed, leave `KCDGrassFix.asi` out: that mod already contains the grass fix.
 2. Steam Deck / Linux only: set the game's launch options to `WINEDLLOVERRIDES="version=n,b" %command%`. Keep anything that was there already after `%command%`, for example `WINEDLLOVERRIDES="version=n,b" %command% -devmode`.
 
 ### Check that it works

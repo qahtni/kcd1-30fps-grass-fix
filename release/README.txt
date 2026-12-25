@@ -39,9 +39,9 @@ as in 1.0.0; the water plugin is added and the old uninstaller is replaced.
 INSTALL (WINDOWS)
 1. Extract the archive anywhere, for example to Downloads.
 2. Double-click Install-Windows.bat in the extracted folder.
-It finds the game in your Steam libraries and copies KCDGrassFix.asi,
-KCDWater.asi and version.dll to Bin\Win64. If it can't find the game, drag
-the game folder onto Install-Windows.bat. Windows needs no launch options.
+It finds Steam, GOG and Epic copies of the game and puts KCDGrassFix.asi,
+KCDWater.asi and version.dll next to KingdomCome.exe: Bin\Win64, on Epic
+Bin\Win64MasterMasterEpicPGO. If it can't find the game, drag the game folder onto Install-Windows.bat. Windows needs no launch options.
 
 INSTALL ON STEAM DECK / LINUX
 1. Switch to Desktop Mode and extract the archive anywhere, for example to
@@ -52,8 +52,8 @@ INSTALL ON STEAM DECK / LINUX
      bash Install-Linux-SteamDeck.sh
    and press Enter.
 It finds the game in every Steam library (SD card included, also Flatpak
-Steam) and in ~/Games (Heroic, Lutris), copies the three files to Bin/Win64
-and tells Proton to load version.dll from the game folder. Proton prefers
+Steam), in Heroic and in ~/Games, copies the three files to Bin/Win64 (on Epic
+Bin/Win64MasterMasterEpicPGO) and tells Proton to load version.dll from the game folder. Proton prefers
 its own built-in version.dll otherwise, and the fix would not load. It does
 that in two places:
 - the game's launch options in Steam get WINEDLLOVERRIDES="version=n,b" in
@@ -71,7 +71,8 @@ INSTALL BY HAND (NO SCRIPT)
 To open the game folder: in Steam, right-click Kingdom Come: Deliverance >
 Manage > Browse local files.
 1. Copy install\KCDGrassFix.asi, install\KCDWater.asi and
-   install\version.dll into Bin\Win64 (the folder with KingdomCome.exe).
+   install\version.dll into Bin\Win64, on Epic Bin\Win64MasterMasterEpicPGO
+   (the folder with KingdomCome.exe).
    If you use the mod "Native DLSS Support" (KCDDLSS.asi), leave
    KCDGrassFix.asi out: that mod already contains the grass fix.
 2. Steam Deck / Linux only: set the game's launch options to

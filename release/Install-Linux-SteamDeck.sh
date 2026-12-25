@@ -36,7 +36,21 @@ UAL_SHA=@UAL_SHA@   # install/version.dll
 LINE='"version"="native,builtin"'
 die() { echo; echo "ERROR: $*"; echo "Nothing more was changed."; exit 1; }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
-is_game() { [ -f "$1/Bin/Win64/KingdomCome.exe" ]; }
+sub() { find "$1" -maxdepth 1 -type d -iname "$2" 2>/dev/null | head -n 1; }   # folder by name, any case (GOG has "bin")
+bin_dir() {  # the folder in Bin that holds KingdomCome.exe (its name differs: Win64, on Epic Win64MasterMasterEpicPGO)
+  # more than one: the known names win, Epic's first (some have a copy of it named Win64); the others are backups
+  local b l; b=$(sub "$1" bin); [ -n "$b" ] || return 1
+  l=$(find "$b" -mindepth 2 -maxdepth 2 -type f -iname kingdomcome.exe -printf '%h\n' 2>/dev/null | sort); [ -n "$l" ] || return 1
+  { grep -i '/win64mastermasterepicpgo$' <<< "$l"; grep -i '/win64$' <<< "$l"; echo "$l"; } | head -n 1
+}
+is_game() { bin_dir "$1" >/dev/null; }
+heroic_dirs() {  # install folders of the Epic and GOG games in Heroic (native and Flatpak)
+  local c
+  for c in "$HOME/.config/heroic" "$HOME/.var/app/com.heroicgameslauncher.hgl/config/heroic"; do
+    cat "$c/legendaryConfig/legendary/installed.json" "$c/gog_store/installed.json" 2>/dev/null |
+      grep -oE '"install_path"[[:space:]]*:[[:space:]]*"[^"]+"' | sed 's/^.*:[[:space:]]*"//; s/"$//'
+  done
+}
 steam_libs() {  # every Steam library folder, one per line
   local r
   for r in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/root" \
@@ -49,7 +63,9 @@ find_game() {  # candidate game folders, one per line
   local d lib
   for d in "$SELF/../.." "$SELF"; do is_game "$d" && { (cd "$d" && pwd -P); return; }; done
   steam_libs | while IFS= read -r lib; do d=$lib/steamapps/common/KingdomComeDeliverance; is_game "$d" && (cd "$d" && pwd -P); done
-  find "$HOME/Games" -maxdepth 6 -type f -path '*/Bin/Win64/KingdomCome.exe' 2>/dev/null | sed 's|/Bin/Win64/KingdomCome.exe$||'
+  heroic_dirs | while IFS= read -r d; do is_game "$d" && (cd "$d" && pwd -P); done
+  find "$HOME/Games" -maxdepth 6 -type f -ipath '*/bin/*/kingdomcome.exe' -printf '%h\n' 2>/dev/null |
+    while IFS= read -r d; do d=$(dirname "$(dirname "$d")"); is_game "$d" && (cd "$d" && pwd -P); done
 }
 steam_roots() {  # Steam installs (not libraries), each once
   local r
@@ -95,7 +111,7 @@ prefix_busy() {  # is a wineserver of this prefix still alive? (it rewrites user
 SELF=$(cd "$(dirname "$0")" && pwd -P)
 echo "30 FPS Grass & Water Fix 1.1.0 - install"
 if [ $# -ge 1 ]; then
-  is_game "$1" || die "No Kingdom Come: Deliverance in $1 (it needs Bin/Win64/KingdomCome.exe)."
+  is_game "$1" || die "No Kingdom Come: Deliverance in $1 (it is the folder with Bin, Data and Engine)."
   GAME=$(cd "$1" && pwd -P)
 else
   mapfile -t found < <(find_game | awk '!seen[$0]++')
@@ -113,7 +129,7 @@ else
   fi
 fi
 echo "Game folder: $GAME"
-B=$GAME/Bin/Win64
+B=$(bin_dir "$GAME"); BN=${B#"$GAME"/}
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
 [ -f "$SELF/install/KCDGrassFix.asi" ] && [ -f "$SELF/install/KCDWater.asi" ] && [ -f "$SELF/install/version.dll" ] || die "The install folder is missing from $SELF."
 [ "$(sha "$SELF/install/KCDGrassFix.asi")" = "$ASI_SHA" ] || die "install/KCDGrassFix.asi is damaged. Download the mod again."
@@ -130,18 +146,18 @@ if [ -e "$B/KCDDLSS.asi" ]; then
 else
   cp -f "$SELF/install/KCDGrassFix.asi" "$B/KCDGrassFix.asi" || die "Could not copy KCDGrassFix.asi to $B."
   rm -f "$B/KCDGrassFix.asi.off" "$B/KCDGrassFix.log"
-  echo "Grass: Bin/Win64/KCDGrassFix.asi copied."
+  echo "Grass: $BN/KCDGrassFix.asi copied."
 fi
 cp -f "$SELF/install/KCDWater.asi" "$B/KCDWater.asi" || die "Could not copy KCDWater.asi to $B."
 rm -f "$B/KCDWater.log"
-echo "Water: Bin/Win64/KCDWater.asi copied."
+echo "Water: $BN/KCDWater.asi copied."
 if [ -e "$B/version.dll" ] && [ "$(sha "$B/version.dll")" != "$UAL_SHA" ]; then
-  echo "Loader: Bin/Win64/version.dll is already there and is a different file. Left alone."
-  echo "        If it is an ASI loader, the fix loads through it. Check Bin/Win64/KCDWater.log after a start."
+  echo "Loader: $BN/version.dll is already there and is a different file. Left alone."
+  echo "        If it is an ASI loader, the fix loads through it. Check $BN/KCDWater.log after a start."
 else
   cp -f "$SELF/install/version.dll" "$B/version.dll" || die "Could not copy version.dll to $B."
   cp -f "$SELF/install/Ultimate-ASI-Loader-LICENSE.txt" "$B/Ultimate-ASI-Loader-LICENSE.txt" 2>/dev/null
-  echo "Loader: Bin/Win64/version.dll copied (Ultimate ASI Loader)."
+  echo "Loader: $BN/version.dll copied (Ultimate ASI Loader)."
 fi
 
 # 2. Proton: let it load version.dll from the game folder (Wine prefers its own copy otherwise)
@@ -208,6 +224,6 @@ rm -f "$GAME/30FPSGrassFix-Uninstall.sh"
 cp -f "$SELF/Uninstall-Linux-SteamDeck.sh" "$GAME/30FPSGrassWaterFix-Uninstall.sh" &&
   echo "Uninstaller copied to the game folder: 30FPSGrassWaterFix-Uninstall.sh"
 echo
-echo "Done. Start the game. Bin/Win64/KCDGrassFix.log then says \"grass fix applied\" (with the DLSS mod:"
-echo "KCDDLSS.log) and Bin/Win64/KCDWater.log says \"mode 1 (smooth ripples)\"."
+echo "Done. Start the game. $BN/KCDGrassFix.log then says \"grass fix applied\" (with the DLSS mod:"
+echo "KCDDLSS.log) and $BN/KCDWater.log says \"mode 1 (smooth ripples)\"."
 echo "If KCDWater.log does not appear, the loader did not start: see README.txt."
