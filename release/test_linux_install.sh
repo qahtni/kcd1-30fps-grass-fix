@@ -72,7 +72,7 @@ OUT=1
 echo "1. install, Steam closed"
 setup; run "$PKG/Install-Linux-SteamDeck.sh"
 check "exit 0" '[ $RC = 0 ]'
-check "plugins + loader copied" '[ "$(sha256sum "$B/KCDGrassFix.asi" | cut -d" " -f1)" = "$(asi_sha KCDGrassFix.asi)" ] && [ "$(sha256sum "$B/KCDWater.asi" | cut -d" " -f1)" = "$(asi_sha KCDWater.asi)" ] && [ "$(sha256sum "$B/version.dll" | cut -d" " -f1)" = "$(asi_sha version.dll)" ]'
+check "plugin + loader copied" '[ "$(sha256sum "$B/KCDGrassWater.asi" | cut -d" " -f1)" = "$(asi_sha KCDGrassWater.asi)" ] && [ "$(sha256sum "$B/version.dll" | cut -d" " -f1)" = "$(asi_sha version.dll)" ]'
 check "prefix line added once, inside DllOverrides" '[ "$(regline)" = 1 ] && awk "/DllOverrides/{f=1} f&&/^\$/{exit} f&&/\"version\"=\"native,builtin\"/{ok=1} END{exit !ok}" "$REG"'
 check "prefix: only that line changed" '[ "$(diff "$T/fake/reg.orig" "$REG" | grep -c "^[<>]")" = 1 ]'
 check "launch option user 111" '[ "$(lo "$LC1")" = "$WANT" ]'
@@ -92,7 +92,7 @@ check "launch options unchanged" 'cmp -s "$LC1" "$T/fake/lc1.after"'
 echo "3. uninstall from the game folder"
 run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
 check "exit 0" '[ $RC = 0 ]'
-check "files gone" '[ ! -e "$B/KCDGrassFix.asi" ] && [ ! -e "$B/KCDWater.asi" ] && [ ! -e "$B/version.dll" ] && [ ! -e "$B/Ultimate-ASI-Loader-LICENSE.txt" ] && [ ! -e "$GAME/30FPSGrassWaterFix-Uninstall.sh" ]'
+check "files gone" '[ ! -e "$B/KCDGrassWater.asi" ] && [ ! -e "$B/version.dll" ] && [ ! -e "$B/Ultimate-ASI-Loader-LICENSE.txt" ] && [ ! -e "$GAME/30FPSGrassWaterFix-Uninstall.sh" ]'
 check "prefix back to the original bytes" 'cmp -s "$REG" "$T/fake/reg.orig"'
 check "user 111 back to the original bytes" 'cmp -s "$LC1" "$T/fake/lc1.orig"'
 check "user 222 has no override left" '! grep -q WINEDLLOVERRIDES "$LC2"'
@@ -133,21 +133,21 @@ fi
 
 echo "9. game running"
 setup; touch "$T/fake/game"; run "$PKG/Install-Linux-SteamDeck.sh"
-check "refused, nothing changed" '[ $RC = 1 ] && [ ! -e "$B/KCDGrassFix.asi" ] && [ ! -e "$B/KCDWater.asi" ] && cmp -s "$REG" "$T/fake/reg.orig" && cmp -s "$LC1" "$T/fake/lc1.orig"'
+check "refused, nothing changed" '[ $RC = 1 ] && [ ! -e "$B/KCDGrassWater.asi" ] && cmp -s "$REG" "$T/fake/reg.orig" && cmp -s "$LC1" "$T/fake/lc1.orig"'
 
 echo "10. another version.dll already there"
 setup; echo other > "$B/version.dll"; run "$PKG/Install-Linux-SteamDeck.sh"
-check "left alone, plugin copied" '[ $RC = 0 ] && [ "$(cat "$B/version.dll")" = other ] && [ -f "$B/KCDGrassFix.asi" ] && grep -q "different file. Left alone" "$T/out"'
+check "left alone, plugin copied" '[ $RC = 0 ] && [ "$(cat "$B/version.dll")" = other ] && [ -f "$B/KCDGrassWater.asi" ] && grep -q "different file. Left alone" "$T/out"'
 run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
-check "uninstall keeps the other version.dll" '[ "$(cat "$B/version.dll")" = other ] && [ ! -e "$B/KCDGrassFix.asi" ]'
+check "uninstall keeps the other version.dll" '[ "$(cat "$B/version.dll")" = other ] && [ ! -e "$B/KCDGrassWater.asi" ]'
 
 echo "11. damaged download"
-setup; cp -a "$PKG" "$T/pkg"; echo x >> "$T/pkg/install/KCDGrassFix.asi"; run "$T/pkg/Install-Linux-SteamDeck.sh"; rm -rf "$T/pkg"
-check "refused, nothing changed" '[ $RC = 1 ] && [ ! -e "$B/KCDGrassFix.asi" ] && grep -q damaged "$T/out"'
+setup; cp -a "$PKG" "$T/pkg"; echo x >> "$T/pkg/install/KCDGrassWater.asi"; run "$T/pkg/Install-Linux-SteamDeck.sh"; rm -rf "$T/pkg"
+check "refused, nothing changed" '[ $RC = 1 ] && [ ! -e "$B/KCDGrassWater.asi" ] && grep -q damaged "$T/out"'
 
 echo "12. uninstall while another .asi plugin remains"
 setup; run "$PKG/Install-Linux-SteamDeck.sh"; echo p > "$B/Other.asi"; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
-check "loader, prefix line and launch option kept" '[ -f "$B/version.dll" ] && [ "$(regline)" = 1 ] && [ "$(lo "$LC1")" = "$WANT" ] && [ ! -e "$B/KCDGrassFix.asi" ] && [ ! -e "$B/KCDWater.asi" ]'
+check "loader, prefix line and launch option kept" '[ -f "$B/version.dll" ] && [ "$(regline)" = 1 ] && [ "$(lo "$LC1")" = "$WANT" ] && [ ! -e "$B/KCDGrassWater.asi" ]'
 
 echo "13. prefix already sets version.dll differently"
 setup; sed -i 's/^"atl100"=/"version"="builtin"\n"atl100"=/' "$REG"; cp -p "$REG" "$T/fake/reg.orig"; run "$PKG/Install-Linux-SteamDeck.sh"
@@ -157,23 +157,29 @@ echo "14. uninstall with Steam running, no terminal"
 setup; run "$PKG/Install-Linux-SteamDeck.sh"; echo 1000 > "$T/fake/steam_left"; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
 check "files + prefix removed, launch option left, user told" '[ ! -e "$B/version.dll" ] && cmp -s "$REG" "$T/fake/reg.orig" && [ "$(lo "$LC1")" = "$WANT" ] && grep -q "Remove WINEDLLOVERRIDES" "$T/out"'
 
-echo "15. damaged water plugin"
-setup; cp -a "$PKG" "$T/pkg"; echo x >> "$T/pkg/install/KCDWater.asi"; run "$T/pkg/Install-Linux-SteamDeck.sh"; rm -rf "$T/pkg"
-check "refused, nothing changed" '[ $RC = 1 ] && [ ! -e "$B/KCDGrassFix.asi" ] && [ ! -e "$B/KCDWater.asi" ] && grep -q damaged "$T/out"'
+old110() { echo g > "$B/KCDGrassFix.asi"; echo l > "$B/KCDGrassFix.log"; echo w > "$B/KCDWater.asi"; echo l > "$B/KCDWater.log"; cp "$PKG/install/version.dll" "$B/version.dll"; }
+noold() { for f in KCDGrassFix.asi KCDGrassFix.asi.off KCDGrassFix.log KCDWater.asi KCDWater.log KCDWater.ini KCDWater.cmd; do [ ! -e "$B/$f" ] || return 1; done; }
+echo "15. update from 1.1.0"
+setup; old110; echo old > "$GAME/30FPSGrassWaterFix-Uninstall.sh"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "both old plugins gone, the new one in, new uninstaller" '[ $RC = 0 ] && noold && [ -f "$B/KCDGrassWater.asi" ] && [ ! -e "$B/KCDGrassWater.ini" ] && grep -q "Old version" "$T/out" && ! grep -qx old "$GAME/30FPSGrassWaterFix-Uninstall.sh"'
+setup; old110; echo "mode 0" > "$B/KCDWater.ini"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "the water setting is kept" 'noold && [ "$(cat "$B/KCDGrassWater.ini")" = "mode 0" ]'
+echo "mode 1" > "$B/KCDGrassWater.ini"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "installing again keeps KCDGrassWater.ini" '[ "$(cat "$B/KCDGrassWater.ini")" = "mode 1" ] && ! grep -q "Old version" "$T/out"'
 
-echo "16. Native DLSS Support already installed (it contains the grass fix)"
-setup; echo d > "$B/KCDDLSS.asi"; cp "$PKG/install/version.dll" "$B/version.dll"; run "$PKG/Install-Linux-SteamDeck.sh"
-check "grass stored as .off, water installed" '[ $RC = 0 ] && [ ! -e "$B/KCDGrassFix.asi" ] && [ "$(sha256sum "$B/KCDGrassFix.asi.off" | cut -d" " -f1)" = "$(asi_sha KCDGrassFix.asi)" ] && [ -f "$B/KCDWater.asi" ] && grep -q "already contains the grass fix" "$T/out"'
+echo "16. Native DLSS Support installed, 1.1.0 had set the grass plugin aside for it"
+setup; old110; mv "$B/KCDGrassFix.asi" "$B/KCDGrassFix.asi.off"; echo d > "$B/KCDDLSS.asi"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "old files and .off gone, new plugin in, DLSS mod untouched" '[ $RC = 0 ] && noold && [ -f "$B/KCDGrassWater.asi" ] && [ "$(cat "$B/KCDDLSS.asi")" = d ] && grep -q "only one of them does it" "$T/out"'
 run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
-check "uninstall: both plugins gone, DLSS mod and loader kept" '[ $RC = 0 ] && [ ! -e "$B/KCDGrassFix.asi.off" ] && [ ! -e "$B/KCDWater.asi" ] && [ -f "$B/KCDDLSS.asi" ] && [ -f "$B/version.dll" ] && [ "$(regline)" = 1 ] && [ "$(lo "$LC1")" = "$WANT" ]'
+check "uninstall: plugin gone, DLSS mod and loader kept" '[ $RC = 0 ] && [ ! -e "$B/KCDGrassWater.asi" ] && [ -f "$B/KCDDLSS.asi" ] && [ -f "$B/version.dll" ] && [ "$(regline)" = 1 ] && [ "$(lo "$LC1")" = "$WANT" ]'
 
-echo "17. the DLSS mod is installed later and sets the grass plugin aside, then this mod is installed again"
-setup; run "$PKG/Install-Linux-SteamDeck.sh"; echo d > "$B/KCDDLSS.asi"; mv "$B/KCDGrassFix.asi" "$B/KCDGrassFix.asi.off"; run "$PKG/Install-Linux-SteamDeck.sh"
-check "grass stays .off, no active copy" '[ $RC = 0 ] && [ ! -e "$B/KCDGrassFix.asi" ] && [ -f "$B/KCDGrassFix.asi.off" ] && [ -f "$B/KCDWater.asi" ]'
+echo "17. old plugins copied back by hand after the update, then uninstall"
+setup; run "$PKG/Install-Linux-SteamDeck.sh"; old110; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
+check "everything gone, loader too" '[ $RC = 0 ] && noold && [ ! -e "$B/KCDGrassWater.asi" ] && [ ! -e "$B/version.dll" ]'
 
-echo "18. update from 1.0.0 (old uninstaller and a stale .off in the game folder)"
-setup; echo old > "$GAME/30FPSGrassFix-Uninstall.sh"; echo stale > "$B/KCDGrassFix.asi.off"; run "$PKG/Install-Linux-SteamDeck.sh"
-check "old uninstaller and stale .off removed, new files in" '[ $RC = 0 ] && [ ! -e "$GAME/30FPSGrassFix-Uninstall.sh" ] && [ ! -e "$B/KCDGrassFix.asi.off" ] && [ -f "$B/KCDGrassFix.asi" ] && [ -f "$GAME/30FPSGrassWaterFix-Uninstall.sh" ]'
+echo "18. update from 1.0.0"
+setup; echo old > "$GAME/30FPSGrassFix-Uninstall.sh"; echo g > "$B/KCDGrassFix.asi"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "old uninstaller and plugin removed, new files in" '[ $RC = 0 ] && noold && [ ! -e "$GAME/30FPSGrassFix-Uninstall.sh" ] && [ -f "$B/KCDGrassWater.asi" ] && [ -f "$GAME/30FPSGrassWaterFix-Uninstall.sh" ]'
 
 echo "19. next to the other plugin mods (CPU Performance Patch): uninstall leaves them working"
 setup; run "$PKG/Install-Linux-SteamDeck.sh"; echo p > "$B/KCDPerf.asi"; echo i > "$B/KCDPerf.ini"; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"

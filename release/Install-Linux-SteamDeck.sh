@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 30 FPS Grass & Water Fix 1.1.0 - installer for Steam Deck / Linux (Proton).
+# 30 FPS Grass & Water Fix 1.2.0 - installer for Steam Deck / Linux (Proton).
 #   bash Install-Linux-SteamDeck.sh [game folder]
 # Run it from the extracted archive, wherever that is (for example Downloads).
 # It finds the game itself: in every Steam library (native and Flatpak Steam, SD cards and other
@@ -7,12 +7,10 @@
 # argument wins over all of that.
 # What it does (nothing else):
 #   1. Checks the game is closed.
-#   2. Copies install/KCDGrassFix.asi (grass), install/KCDWater.asi (water ripples) and
-#      install/version.dll (Ultimate ASI Loader) to Bin/Win64, next to KingdomCome.exe.
-#      A different version.dll that is already there is left alone.
-#      If the mod "Native DLSS Support" (KCDDLSS.asi) is installed: it already contains the grass
-#      fix, so the grass plugin is stored as KCDGrassFix.asi.off (not loaded; the DLSS uninstaller
-#      turns it back on). The water plugin is installed as usual.
+#   2. Copies install/KCDGrassWater.asi (the fix) and install/version.dll (Ultimate ASI Loader) to
+#      Bin/Win64, next to KingdomCome.exe. A different version.dll that is already there is left alone.
+#      Removes the two plugins of version 1.1.0, KCDGrassFix.asi (also as .off) and KCDWater.asi: the
+#      new one replaces both. A KCDWater.ini is kept as KCDGrassWater.ini.
 #   3. Steam/Proton: adds the line "version"="native,builtin" to the game's Proton prefix
 #      (DLL overrides in user.reg, backup kept), so Proton loads version.dll from the game folder.
 #   4. Steam: puts WINEDLLOVERRIDES="version=n,b" in front of the game's launch options (the same
@@ -30,8 +28,7 @@ if [ ! -t 1 ] && [ -z "${GAF_TERM:-}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WA
   command -v xterm >/dev/null && GAF_TERM=1 exec xterm -hold -e bash "$0" "$@"
 fi
 
-ASI_SHA=@ASI_SHA@   # install/KCDGrassFix.asi
-WATER_SHA=@WATER_SHA@   # install/KCDWater.asi
+ASI_SHA=@ASI_SHA@   # install/KCDGrassWater.asi
 UAL_SHA=@UAL_SHA@   # install/version.dll
 LINE='"version"="native,builtin"'
 die() { echo; echo "ERROR: $*"; echo "Nothing more was changed."; exit 1; }
@@ -109,7 +106,7 @@ prefix_busy() {  # is a wineserver of this prefix still alive? (it rewrites user
 }
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "30 FPS Grass & Water Fix 1.1.0 - install"
+echo "30 FPS Grass & Water Fix 1.2.0 - install"
 if [ $# -ge 1 ]; then
   is_game "$1" || die "No Kingdom Come: Deliverance in $1 (it is the folder with Bin, Data and Engine)."
   GAME=$(cd "$1" && pwd -P)
@@ -131,29 +128,23 @@ fi
 echo "Game folder: $GAME"
 B=$(bin_dir "$GAME"); BN=${B#"$GAME"/}
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
-[ -f "$SELF/install/KCDGrassFix.asi" ] && [ -f "$SELF/install/KCDWater.asi" ] && [ -f "$SELF/install/version.dll" ] || die "The install folder is missing from $SELF."
-[ "$(sha "$SELF/install/KCDGrassFix.asi")" = "$ASI_SHA" ] || die "install/KCDGrassFix.asi is damaged. Download the mod again."
-[ "$(sha "$SELF/install/KCDWater.asi")" = "$WATER_SHA" ] || die "install/KCDWater.asi is damaged. Download the mod again."
+[ -f "$SELF/install/KCDGrassWater.asi" ] && [ -f "$SELF/install/version.dll" ] || die "The install folder is missing from $SELF."
+[ "$(sha "$SELF/install/KCDGrassWater.asi")" = "$ASI_SHA" ] || die "install/KCDGrassWater.asi is damaged. Download the mod again."
 [ "$(sha "$SELF/install/version.dll")" = "$UAL_SHA" ] || die "install/version.dll is damaged. Download the mod again."
 
 # 1. The files next to KingdomCome.exe
-if [ -e "$B/KCDDLSS.asi" ]; then
-  cp -f "$SELF/install/KCDGrassFix.asi" "$B/KCDGrassFix.asi.off" || die "Could not copy KCDGrassFix.asi to $B."
-  rm -f "$B/KCDGrassFix.asi" "$B/KCDGrassFix.log"
-  echo "Grass: Native DLSS Support is installed and already contains the grass fix."
-  echo "       The grass plugin is stored as KCDGrassFix.asi.off (not loaded). If you uninstall"
-  echo "       the DLSS mod, its uninstaller turns it back on."
-else
-  cp -f "$SELF/install/KCDGrassFix.asi" "$B/KCDGrassFix.asi" || die "Could not copy KCDGrassFix.asi to $B."
-  rm -f "$B/KCDGrassFix.asi.off" "$B/KCDGrassFix.log"
-  echo "Grass: $BN/KCDGrassFix.asi copied."
-fi
-cp -f "$SELF/install/KCDWater.asi" "$B/KCDWater.asi" || die "Could not copy KCDWater.asi to $B."
-rm -f "$B/KCDWater.log"
-echo "Water: $BN/KCDWater.asi copied."
+cp -f "$SELF/install/KCDGrassWater.asi" "$B/KCDGrassWater.asi" || die "Could not copy KCDGrassWater.asi to $B."
+rm -f "$B/KCDGrassWater.log"
+echo "Plugin: $BN/KCDGrassWater.asi copied."
+[ -e "$B/KCDGrassFix.asi" ] || [ -e "$B/KCDGrassFix.asi.off" ] || [ -e "$B/KCDWater.asi" ] &&
+  echo "Old version: KCDGrassFix.asi and KCDWater.asi removed, the new plugin replaces both."
+[ -e "$B/KCDWater.ini" ] && [ ! -e "$B/KCDGrassWater.ini" ] && mv -f "$B/KCDWater.ini" "$B/KCDGrassWater.ini"
+rm -f "$B/KCDGrassFix.asi" "$B/KCDGrassFix.asi.off" "$B/KCDGrassFix.log" "$B/KCDWater.asi" "$B/KCDWater.log" "$B/KCDWater.cmd" ||
+  die "Could not remove the plugins of the old version from $B."
+[ -e "$B/KCDDLSS.asi" ] && echo "Native DLSS Support is installed and contains the grass fix too. That is fine: only one of them does it."
 if [ -e "$B/version.dll" ] && [ "$(sha "$B/version.dll")" != "$UAL_SHA" ]; then
   echo "Loader: $BN/version.dll is already there and is a different file. Left alone."
-  echo "        If it is an ASI loader, the fix loads through it. Check $BN/KCDWater.log after a start."
+  echo "        If it is an ASI loader, the fix loads through it. Check $BN/KCDGrassWater.log after a start."
 else
   cp -f "$SELF/install/version.dll" "$B/version.dll" || die "Could not copy version.dll to $B."
   cp -f "$SELF/install/Ultimate-ASI-Loader-LICENSE.txt" "$B/Ultimate-ASI-Loader-LICENSE.txt" 2>/dev/null
@@ -224,6 +215,5 @@ rm -f "$GAME/30FPSGrassFix-Uninstall.sh"
 cp -f "$SELF/Uninstall-Linux-SteamDeck.sh" "$GAME/30FPSGrassWaterFix-Uninstall.sh" &&
   echo "Uninstaller copied to the game folder: 30FPSGrassWaterFix-Uninstall.sh"
 echo
-echo "Done. Start the game. $BN/KCDGrassFix.log then says \"grass fix applied\" (with the DLSS mod:"
-echo "KCDDLSS.log) and $BN/KCDWater.log says \"mode 1 (smooth ripples)\"."
-echo "If KCDWater.log does not appear, the loader did not start: see README.txt."
+echo "Done. Start the game. $BN/KCDGrassWater.log then says \"grass fix applied\" and \"ripple fix applied\"."
+echo "If KCDGrassWater.log does not appear, the loader did not start: see README.txt."

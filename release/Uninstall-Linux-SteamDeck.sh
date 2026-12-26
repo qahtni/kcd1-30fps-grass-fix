@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 30 FPS Grass & Water Fix 1.1.0 - uninstaller for Steam Deck / Linux (Proton).
+# 30 FPS Grass & Water Fix 1.2.0 - uninstaller for Steam Deck / Linux (Proton).
 #   bash 30FPSGrassWaterFix-Uninstall.sh       (in the game folder, put there by the installer)
 #   bash Uninstall-Linux-SteamDeck.sh [game folder] (in the extracted archive)
 # What it does (nothing else):
 #   1. Checks the game is closed.
-#   2. Deletes Bin/Win64/KCDGrassFix.asi (or KCDGrassFix.asi.off), KCDWater.asi and their
-#      .log/.ini/.cmd files.
+#   2. Deletes Bin/Win64/KCDGrassWater.asi and its .log/.ini/.cmd files, and what is left of the
+#      plugins of version 1.1.0 (KCDGrassFix.asi, KCDGrassFix.asi.off, KCDWater.asi).
 #   3. Deletes Bin/Win64/version.dll if it is the loader this mod installed and no other .asi
 #      plugin is left there (another plugin would still need it).
 #   4. If the loader was deleted: removes the line "version"="native,builtin" from the game's
@@ -95,7 +95,7 @@ prefix_busy() {
 }
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "30 FPS Grass & Water Fix 1.1.0 - uninstall"
+echo "30 FPS Grass & Water Fix 1.2.0 - uninstall"
 if [ $# -ge 1 ]; then
   is_game "$1" || die "No Kingdom Come: Deliverance in $1 (it is the folder with Bin, Data and Engine)."
   GAME=$(cd "$1" && pwd -P)
@@ -109,8 +109,8 @@ echo "Game folder: $GAME"
 B=$(bin_dir "$GAME"); BN=${B#"$GAME"/}
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
 
-rm -f "$B/KCDGrassFix.asi" "$B/KCDGrassFix.asi.off" "$B/KCDGrassFix.log" "$B/KCDWater.asi" "$B/KCDWater.log" "$B/KCDWater.ini" "$B/KCDWater.cmd" &&
-  echo "Plugins: $BN/KCDGrassFix.asi and KCDWater.asi removed."
+rm -f "$B/KCDGrassWater.asi" "$B/KCDGrassWater.log" "$B/KCDGrassWater.ini" "$B/KCDGrassWater.cmd" "$B/KCDGrassFix.asi" "$B/KCDGrassFix.asi.off" \
+  "$B/KCDGrassFix.log" "$B/KCDWater.asi" "$B/KCDWater.log" "$B/KCDWater.ini" "$B/KCDWater.cmd" && echo "Plugin: $BN/KCDGrassWater.asi removed."
 [ -e "$B/KCDDLSS.asi" ] && echo "Note: Native DLSS Support is still installed and keeps its own grass fix."
 LOADER_GONE=0
 if [ ! -e "$B/version.dll" ]; then

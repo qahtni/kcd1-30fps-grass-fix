@@ -30,13 +30,16 @@ pose += speed * -(35 ms - left-over time) / 1000      (for x, y, z)
 
 then runs the two instructions the jump replaced and jumps back. The left-over time is already stored by the game in the spine's root point. The result is the pose between the previous and the latest simulation step, so the drawn grass changes every frame. Only the pose used for drawing moves; the saved simulation state is untouched. The new code uses only registers that are free at that point (`rax`, `xmm4`, `xmm5`).
 
-## The plugin: KCDGrassFix.asi
+## The plugin: KCDGrassWater.asi
+
+Up to 1.1.0 there were two plugins, `KCDGrassFix.asi` (grass) and `KCDWater.asi` (water). [src/plugin.c](src/plugin.c) starts both parts now; each works without the other.
 
 - **Loading.** [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), saved as `version.dll` in `Bin/Win64`, loads the plugin. `WHGame.dll` imports `version.dll`, and the game's own DLLs live in `Bin/Win64Shared`, so no game file is replaced.
-- **Finding the code by its bytes, not by an address.** A 201-byte pattern of the grass loop (4 wildcard bytes for one address) must occur exactly once in `WHGame.dll`'s code, the 10 bytes at the hook must be the original ones, and the 34 bytes after them must match too. Anything else, for example another game version or another mod that changed this loop, and the plugin changes nothing and writes why to `KCDGrassFix.log`. The pattern is generated from the stock DLL by [src/gen_sig.py](src/gen_sig.py) into [src/sig.h](src/sig.h).
+- **Finding the code by its bytes, not by an address.** A 201-byte pattern of the grass loop (31 wildcard bytes: one address, one jump distance and the stack slots, which may differ in another build of the game) must occur exactly once in `WHGame.dll`'s code, the 10 bytes at the hook must be the original ones, and the 34 bytes after them must match too. Anything else, for example another game version or another mod that changed this loop, and the plugin changes nothing and writes why to `KCDGrassWater.log`. The one stack slot the new code needs is copied from the matched code. The pattern is generated from the stock DLL by [src/gen_sig.py](src/gen_sig.py) into [src/sig.h](src/sig.h).
 - **When.** The plugin patches while `WHGame.dll` is being loaded, before any game code runs. If the plugin is loaded first, it waits for Windows' "DLL loaded" notification (`LdrRegisterDllNotification`) instead of polling.
+- **Never twice.** Native DLSS Support contains the same grass fix, and the old plugins may still be in the folder. The grass part recognises code that is patched already and leaves it alone. The water part makes a named kernel object while the plugin loads; a second plugin with the same fix sees it and stands down. If the old `KCDWater.asi` is loaded, it keeps the job.
 - **Memory.** The new code goes into its own page within jump range of the DLL; that page is made read+execute after writing, and the DLL's code page gets its old protection back.
-- **Small and plain.** No C runtime and no extra DLLs: the plugin imports only `KERNEL32.dll` and is 8.7 KB. No file on disk changes, so Steam's "verify files" does not undo it, and removing the two files makes the game stock again.
+- **Small and plain.** No C runtime and no extra DLLs: the plugin imports only `KERNEL32.dll`. No file on disk changes, so Steam's "verify files" does not undo it, and removing the two files makes the game stock again.
 
 ### Linux and Steam Deck
 
@@ -57,7 +60,7 @@ The total path is the same; the fix splits each jump into one small move per fra
 
 The ripples on water come from a small simulation that runs on the graphics card (`CWaterRipples::Render`). The game runs one step of it when at least 25 ms have passed since the last one, and checks that once per frame: 30 steps a second at 60 fps, 40 at most. The water shaders read the same ripple texture until the next step, so the rings move in steps whatever the frame rate is.
 
-`KCDWater.asi` hooks that one function and leaves the simulation alone:
+The water part hooks that one function and leaves the simulation alone:
 
 - right before a step it puts the true ripple state back into the game's texture, so the simulation reads exactly what it would read without the mod;
 - after a step it keeps the new state and the one before it;
@@ -65,15 +68,17 @@ The ripples on water come from a small simulation that runs on the graphics card
 
 The blend is drawn with a shader technique the game already ships (`BlurInterpolation`, a plain mix of two textures), through the game's own render functions. No shader and no game file is changed. When the simulation re-centres itself around the camera (about every 5 m of travel) the previous state no longer lines up, and that one step is shown without a blend.
 
-Every assumption the plugin makes is checked while the game runs (texture formats and sizes, the shader pass, the thread, one GPU). If a check fails, that call falls back to the game's own behaviour; if one of its own textures is lost, the water fix switches itself off for the session and says so in `KCDWater.log`.
+Every assumption the plugin makes is checked while the game runs (texture formats and sizes, the shader pass, the thread, one GPU). If a check fails, that call falls back to the game's own behaviour; if one of its own textures is lost, the water fix switches itself off for the session and says so in `KCDGrassWater.log`.
 
-Settings and test commands: one command per line in `Bin\Win64\KCDWater.ini` (read at start) or `KCDWater.cmd` (read while the game runs, then deleted). `mode 0` = the game's own ripples, `mode 1` = smooth (the default), `stats` = counters in the log. `step N` makes the simulation step only every N ms and `gun N` adds N ripple hits a second around the camera: both are test tools that make the difference easy to film, not settings to play with.
+The function and its helpers are found by patterns as well: 1783 bytes of the ripple function (520 of them wildcards) and the bodies of 12 helper functions. Addresses, the big structure offsets and the engine's vtable slots are left open; the ones the plugin uses are read from the matched code, so another build of the game may have them elsewhere.
 
-The source is in [src/water/](src/water/): `kcd_water.c`, the generated `sig.h` (byte patterns and decode tables for Steam 1.9.8), `gen_sig.py` (makes `sig.h` from your own stock `WHGame.dll`) and `check_bind.py` (replays the plugin's search against a DLL file).
+Settings and test commands: one command per line in `Bin\Win64\KCDGrassWater.ini` (read at start) or `KCDGrassWater.cmd` (read while the game runs, then deleted). `mode 0` = the game's own ripples, `mode 1` = smooth (the default), `stats` = counters in the log. `step N` makes the simulation step only every N ms: a test tool that makes the difference easy to see, not a setting to play with.
+
+The source is in [src/water/](src/water/): `kcd_water.c` (a module with the small interface `water.h`, shared with Native DLSS Support), the generated `sig.h` (byte patterns and decode tables for Steam 1.9.8), `gen_sig.py` (makes `sig.h` from your own stock `WHGame.dll`) and `check_bind.py` (replays the plugin's search against a DLL file).
 
 ## Testing
 
-- [src/test_asi.c](src/test_asi.c) maps a real `WHGame.dll` under Wine or Windows, loads the plugin and checks that exactly the 10 hook bytes changed, that the new code equals the built bytes and that both pages have the right protection. Cases checked during development, all as expected: stock DLL (fix applied), plugin loaded before the DLL (waits, then applies), one byte of the loop altered (found 0 times, nothing changed), the loop present twice (found 2 times, nothing changed), the code after the hook altered (nothing changed).
+- [src/test_all.sh](src/test_all.sh) loads a real `WHGame.dll` and the plugin under Wine, in both orders, and checks with [src/test_asi.c](src/test_asi.c) that exactly the 10 bytes of the grass hook and the 7 bytes of the ripple hook changed, that the new code is right and that no page stays writable. [src/test_variants.py](src/test_variants.py) makes altered copies of the DLL for it: all code moved by 0x1f0 bytes (as in the Epic build), every open offset, vtable slot and stack slot changed, one instruction of the grass loop changed, one of the ripple function changed. Further cases: the old plugins of 1.1.0 loaded before and after the new one, and the new one loaded twice.
 - The new machine code was also run natively against reference arithmetic: 200,000 random cases matched bit for bit.
-- Real game: the fix loaded ("grass fix applied") on Windows 11, Steam Deck (SteamOS 3.9.5) and Bazzite.
-- [release/test_linux_install.sh](release/test_linux_install.sh): 42 tests of the Linux installer and uninstaller against fake Steam setups (Steam running or closed, several libraries, launch options already set, a foreign `version.dll`, a damaged download, Native DLSS Support and the CPU Performance Patch installed next to it, an update from 1.0.0).
+- Real game (Steam 1.9.8): Windows 11 and Bazzite, alone and next to Native DLSS Support, with ripples made by a test plugin during a recorded ride through a lake: every frame blended, no fallback. The grass part also ran on the Steam Deck (SteamOS 3.9.5) in 1.0.0.
+- [release/test_linux_install.sh](release/test_linux_install.sh): 44 tests of the Linux installer and uninstaller against fake Steam setups (Steam running or closed, several libraries, launch options already set, a foreign `version.dll`, a damaged download, Native DLSS Support and the CPU Performance Patch installed next to it, updates from 1.0.0 and 1.1.0).

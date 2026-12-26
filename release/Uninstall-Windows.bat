@@ -1,11 +1,12 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem 30 FPS Grass and Water Fix 1.1.0 - uninstaller for Windows.
+rem 30 FPS Grass and Water Fix 1.2.0 - uninstaller for Windows.
 rem Works from the game folder (the installer leaves a copy there as 30FPSGrassWaterFix-Uninstall.bat)
 rem or from the extracted archive (it then finds the game the same way the installer does; or drag
 rem the game folder onto this file).
 rem What it does:
-rem   1. Deletes Bin\Win64\KCDGrassFix.asi (or KCDGrassFix.asi.off), KCDWater.asi and their .log/.ini/.cmd files.
+rem   1. Deletes Bin\Win64\KCDGrassWater.asi and its .log/.ini/.cmd files, and what is left of the plugins
+rem      of version 1.1.0 (KCDGrassFix.asi, KCDGrassFix.asi.off, KCDWater.asi).
 rem   2. Deletes Bin\Win64\version.dll if it is the loader this mod installed and no other .asi
 rem      plugin is left in Bin\Win64 (another plugin would still need it).
 rem   3. Deletes 30FPSGrassWaterFix-Uninstall.bat (and 30FPSGrassFix-Uninstall.bat of 1.0.0) from the game folder.
@@ -14,17 +15,17 @@ set "UAL_SIZE=@UAL_SIZE@"
 set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
-echo 30 FPS Grass ^& Water Fix 1.1.0 - uninstall
+echo 30 FPS Grass ^& Water Fix 1.2.0 - uninstall
 call :findgame
 if not defined GAME goto :nogame
 echo Game folder: "%GAME%"
 tasklist /fi "imagename eq KingdomCome.exe" 2>nul | find /i "KingdomCome.exe" >nul && goto :running
 
+del /q "%B%\KCDGrassWater.asi" "%B%\KCDGrassWater.log" "%B%\KCDGrassWater.ini" "%B%\KCDGrassWater.cmd" 2>nul
 del /q "%B%\KCDGrassFix.asi" "%B%\KCDGrassFix.asi.off" "%B%\KCDGrassFix.log" 2>nul
 del /q "%B%\KCDWater.asi" "%B%\KCDWater.log" "%B%\KCDWater.ini" "%B%\KCDWater.cmd" 2>nul
-if exist "%B%\KCDGrassFix.asi" (set "ERR=Could not delete %BN%\KCDGrassFix.asi. Try right-click, Run as administrator." & goto :fail)
-if exist "%B%\KCDWater.asi" (set "ERR=Could not delete %BN%\KCDWater.asi. Try right-click, Run as administrator." & goto :fail)
-echo Plugins: %BN%\KCDGrassFix.asi and KCDWater.asi removed.
+for %%F in (KCDGrassWater.asi KCDGrassFix.asi KCDWater.asi) do if exist "%B%\%%F" (set "ERR=Could not delete %BN%\%%F. Try right-click, Run as administrator." & goto :fail)
+echo Plugin: %BN%\KCDGrassWater.asi removed.
 if exist "%B%\KCDDLSS.asi" echo Note: Native DLSS Support is still installed and keeps its own grass fix.
 if not exist "%B%\version.dll" (echo Loader: no version.dll there.& goto :done)
 call :size "%B%\version.dll" CUR
