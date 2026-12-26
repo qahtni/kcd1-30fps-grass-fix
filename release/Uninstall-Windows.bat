@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem 30 FPS Grass and Water Fix 1.2.0 - uninstaller for Windows.
+rem 30 FPS Grass and Water Fix 1.2.1 - uninstaller for Windows.
 rem Works from the game folder (the installer leaves a copy there as 30FPSGrassWaterFix-Uninstall.bat)
 rem or from the extracted archive (it then finds the game the same way the installer does; or drag
 rem the game folder onto this file).
@@ -15,7 +15,7 @@ set "UAL_SIZE=@UAL_SIZE@"
 set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
-echo 30 FPS Grass ^& Water Fix 1.2.0 - uninstall
+echo 30 FPS Grass ^& Water Fix 1.2.1 - uninstall
 call :findgame
 if not defined GAME goto :nogame
 echo Game folder: "%GAME%"

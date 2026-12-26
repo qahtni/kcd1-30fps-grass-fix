@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 (2026-12-26)
+
+- Fixed: below 40 fps the water part made the ripples less even than the game itself (at 30 fps two big moves, then a small one). The blend now never moves on by more than one ripple step per frame: below 40 fps the ripples move as evenly as without the mod, and around 40 fps there is no jump between the two. Above 40 fps nothing changes. The grass part is unchanged.
+
 ## 1.2.0 (2026-12-26)
 
 - One plugin instead of two: `KCDGrassWater.asi` replaces `KCDGrassFix.asi` and `KCDWater.asi`. The installers remove the old two and keep a `KCDWater.ini` as `KCDGrassWater.ini`. Old plugins that are still in the folder do no harm: nothing is patched twice.

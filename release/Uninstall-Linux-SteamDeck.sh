@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 30 FPS Grass & Water Fix 1.2.0 - uninstaller for Steam Deck / Linux (Proton).
+# 30 FPS Grass & Water Fix 1.2.1 - uninstaller for Steam Deck / Linux (Proton).
 #   bash 30FPSGrassWaterFix-Uninstall.sh       (in the game folder, put there by the installer)
 #   bash Uninstall-Linux-SteamDeck.sh [game folder] (in the extracted archive)
 # What it does (nothing else):
@@ -95,7 +95,7 @@ prefix_busy() {
 }
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "30 FPS Grass & Water Fix 1.2.0 - uninstall"
+echo "30 FPS Grass & Water Fix 1.2.1 - uninstall"
 if [ $# -ge 1 ]; then
   is_game "$1" || die "No Kingdom Come: Deliverance in $1 (it is the folder with Bin, Data and Engine)."
   GAME=$(cd "$1" && pwd -P)

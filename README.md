@@ -8,13 +8,13 @@ The game moves grass in fixed steps of 35 ms, about 28 times a second, and holds
 
 The difference is easiest to see on short, shaking tufts of grass close to the camera in windy weather. At 30 fps or below nothing changes.
 
-**Water.** The ripples on water are simulated in fixed steps of 25 ms, at most one step per frame, and the same ripple picture is shown until the next step: 30 steps a second at 60 fps, 40 at most. The mod shows a smooth blend between the last two steps on every frame, so the rings around you move at your real frame rate. The ripple simulation itself is unchanged: same shape, same speed.
+**Water.** The ripples on water are simulated in fixed steps of 25 ms, at most one step per frame, and the same ripple picture is shown until the next step: 30 steps a second at 60 fps, 40 at most. The mod shows a smooth blend between the last two steps on every frame, so the rings around you move at your real frame rate. The ripple simulation itself is unchanged: same shape, same speed. Below 40 fps there is nothing to smooth and the ripples move as they do without the mod.
 
 How it works in detail: [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
 ## Download
 
-`30FPSGrassWaterFix-1.2.0.7z` from the [Releases page](https://github.com/qahtni/kcd1-30fps-grass-fix/releases/latest) or [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance/mods/2457). It contains:
+`30FPSGrassWaterFix-1.2.1.7z` from the [Releases page](https://github.com/qahtni/kcd1-30fps-grass-fix/releases/latest) or [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance/mods/2457). It contains:
 
 - `install/KCDGrassWater.asi`: the fix, one plugin for grass and water. When the game starts it finds the grass and the ripple code in `WHGame.dll` and adds the blend, in memory only. No game file is changed.
 - `install/version.dll`: [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) 10.0.2 by ThirteenAG (MIT license, included). It loads `.asi` plugins.
@@ -79,7 +79,7 @@ Needs mingw-w64 (the release was built with x86_64-w64-mingw32-gcc 13 and GNU ld
 src/build.sh                                   # -> src/out/KCDGrassWater.asi and src/out/test_asi.exe
 src/build.sh /path/to/WHGame.dll               # same, but first regenerate src/sig.h and src/water/sig.h from your stock Steam 1.9.8 WHGame.dll
 src/test_all.sh /path/to/WHGame.dll /scratch/folder   # 12 offline cases under Wine, with altered copies of the DLL (16 with the old plugins)
-release/build_release.sh /path/to/dinput8.dll /path/to/UAL-LICENSE   # -> dist/30FPSGrassWaterFix-1.2.0.7z
+release/build_release.sh /path/to/dinput8.dll /path/to/UAL-LICENSE   # -> dist/30FPSGrassWaterFix-1.2.1.7z
 bash release/test_linux_install.sh dist/single/30FPSGrassWaterFix    # 44 installer tests against fake Steam setups
 ```
 

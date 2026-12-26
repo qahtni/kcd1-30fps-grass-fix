@@ -1,4 +1,4 @@
-30 FPS GRASS & WATER FIX 1.2.0
+30 FPS GRASS & WATER FIX 1.2.1
 High Framerate Water and Grass
 Kingdom Come: Deliverance (Steam, 1.9.8)
 Author: mrtaxerman
@@ -127,6 +127,9 @@ GOOD TO KNOW
   game then shows its own ripples.
 
 CHANGES
+1.2.1
+- Fixed: below 40 fps the ripples moved less evenly than without the mod.
+  They now move like the game's own there. Above 40 fps nothing changes.
 1.2.0
 - One plugin, KCDGrassWater.asi, instead of KCDGrassFix.asi and KCDWater.asi.
   The installer removes the old two.

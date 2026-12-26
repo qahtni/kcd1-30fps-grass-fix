@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 30 FPS Grass & Water Fix 1.2.0 - installer for Steam Deck / Linux (Proton).
+# 30 FPS Grass & Water Fix 1.2.1 - installer for Steam Deck / Linux (Proton).
 #   bash Install-Linux-SteamDeck.sh [game folder]
 # Run it from the extracted archive, wherever that is (for example Downloads).
 # It finds the game itself: in every Steam library (native and Flatpak Steam, SD cards and other
@@ -106,7 +106,7 @@ prefix_busy() {  # is a wineserver of this prefix still alive? (it rewrites user
 }
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "30 FPS Grass & Water Fix 1.2.0 - install"
+echo "30 FPS Grass & Water Fix 1.2.1 - install"
 if [ $# -ge 1 ]; then
   is_game "$1" || die "No Kingdom Come: Deliverance in $1 (it is the folder with Bin, Data and Engine)."
   GAME=$(cd "$1" && pwd -P)

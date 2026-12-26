@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem 30 FPS Grass and Water Fix 1.2.0 - installer for Windows.
+rem 30 FPS Grass and Water Fix 1.2.1 - installer for Windows.
 rem Double-click it in the extracted archive, wherever that is (for example Downloads).
 rem It finds the game itself: in every Steam library, else in the GOG Galaxy and Epic default
 rem folders. To pick a folder yourself, drag the game folder onto this file.
@@ -21,7 +21,7 @@ set "UAL_SIZE=@UAL_SIZE@"
 set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
-echo 30 FPS Grass ^& Water Fix 1.2.0 - install
+echo 30 FPS Grass ^& Water Fix 1.2.1 - install
 call :findgame
 if not defined GAME goto :nogame
 echo Game folder: "%GAME%"

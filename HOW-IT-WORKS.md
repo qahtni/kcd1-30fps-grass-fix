@@ -64,7 +64,9 @@ The water part hooks that one function and leaves the simulation alone:
 
 - right before a step it puts the true ripple state back into the game's texture, so the simulation reads exactly what it would read without the mod;
 - after a step it keeps the new state and the one before it;
-- on every frame it writes a blend of the two into the texture the water shaders read: `previous + (current - previous) x (time since the step / 25 ms)`, then rebuilds the texture's mip levels.
+- on every frame it writes a blend of the two into the texture the water shaders read: `previous + (current - previous) x position`, then rebuilds the texture's mip levels. The position moves on by `frame time / 25 ms`, at most one step per frame, and goes back by one whenever the game runs a step.
+
+The "at most one step per frame" matters below 40 fps: the game runs one step per frame there and drops the rest of the time, so ripples are slower but even. Version 1.2.0 used the time since the last step instead, which is the same above 40 fps but gave moves of 1.33, 1.33 and 0.33 steps at 30 fps. `src/water/test_blend.c` checks the rule at 23 frame rates.
 
 The blend is drawn with a shader technique the game already ships (`BlurInterpolation`, a plain mix of two textures), through the game's own render functions. No shader and no game file is changed. When the simulation re-centres itself around the camera (about every 5 m of travel) the previous state no longer lines up, and that one step is shown without a blend.
 

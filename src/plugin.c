@@ -17,7 +17,7 @@
 #include <windows.h>
 #include "water/water.h"
 
-#define TITLE "30 FPS Grass & Water Fix 1.2.0 (KCDGrassWater)"
+#define TITLE "30 FPS Grass & Water Fix 1.2.1 (KCDGrassWater)"
 
 /* ---- tiny runtime (built without the C runtime) ---- */
 void *memcpy(void *d, const void *s, size_t n) { BYTE *a = d; const BYTE *b = s; while (n--) *a++ = *b++; return d; }
