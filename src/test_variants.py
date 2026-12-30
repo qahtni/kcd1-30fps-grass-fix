@@ -6,7 +6,9 @@ the DLL the normal way (the plugins get their "DLL loaded" notification) without
   stock/    nothing else changed
   moved/    all code 0x1f0 bytes further on, as in the Epic build (a player's log: grass code at +0x523186, Steam +0x522f96)
   offsets/  moved, and the game's structures and stack frames have other sizes: every offset the patterns leave open is changed
-  nograss/  one opcode of the grass loop differs        nowater/  one opcode of the ripple function differs"""
+  nograss/  one opcode of the grass loop differs        nowater/  one opcode of the ripple function differs
+  badaddr/  the ripple function reads its step time from an address outside the DLL
+  twice/    the grass loop is there twice   after/  the code after the grass hook differs   taken/  something else has changed the hook"""
 import sys, os, re, struct, pefile, capstone
 src, out = sys.argv[1], sys.argv[2]
 raw = open(src, 'rb').read(); pe = pefile.PE(data=raw, fast_load=True)
@@ -44,10 +46,14 @@ def offsets(d):
     edit(d, GRASS, frame); moved(d)
 def nograss(d): assert d[o(0x180522f50)] is not None; d[o(GRASS[0]) + 12] ^= 0x01
 def nowater(d): assert d[o(0x182086cfc) + 0x18e:o(0x182086cfc) + 0x190] == b'\x75\x33'; d[o(0x182086cfc) + 0x18e] = 0x74
+def badaddr(d): p = o(0x182086cfc) + 0x190 + 4; assert d[p - 4:p] == b'\xf2\x0f\x10\x05' or d[p - 4] in (0xf2, 0x66), d[p - 4:p].hex(); struct.pack_into('<i', d, p, 0x70000000)
+def twice(d): n = GRASS[1] + 44; e = TR + t.Misc_VirtualSize - 64 - n; d[e:e + n] = d[o(GRASS[0]):o(GRASS[0]) + n]
+def after(d): d[o(0x180522fa0) + 2] ^= 0x01
+def taken(d): d[o(0x180522f96):o(0x180522f96) + 5] = b'\xe9\0\0\0\0'
 def stock(d): pass
 H = pe.OPTIONAL_HEADER
 for e in (H.DATA_DIRECTORY[1], H.DATA_DIRECTORY[9], H.DATA_DIRECTORY[13]): struct.pack_into('<II', EMPTY := bytearray(raw), e.get_file_offset(), 0, 0); raw = bytes(EMPTY)
 EMPTY = bytearray(raw); struct.pack_into('<I', EMPTY, H.get_field_absolute_offset('AddressOfEntryPoint'), 0); raw = bytes(EMPTY)
-for f in (stock, moved, offsets, nograss, nowater):
+for f in (stock, moved, offsets, nograss, nowater, badaddr, twice, after, taken):
     d = bytearray(raw); f(d); p = os.path.join(out, f.__name__); os.makedirs(p, exist_ok=True); open(os.path.join(p, 'WHGame.dll'), 'wb').write(d)
 print('variants in', out)

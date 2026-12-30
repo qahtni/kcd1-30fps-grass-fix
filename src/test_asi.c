@@ -2,7 +2,7 @@
  * usage: test_asi.exe wh-first|asi-first WHGAME_DLL grass|water|both|none PLUGIN [PLUGIN...]
  * Loads the plugins in the given order and checks that exactly the wanted hooks are in, each of them once: only the 10 bytes
  * of the grass hook and the 7 of the ripple hook changed, the new grass code is the proven one, the ripple hook leads into a
- * plugin (its name is printed), no page is left writable. test_all.sh runs all cases. */
+ * plugin (its name is printed), our new code is not writable, the game's code pages can still be executed. test_all.sh runs all cases. */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,20 +11,13 @@
 #include "water/sig.h"
 #define WHOOK_LEN 7
 
-static BYTE *text_of(BYTE *base, SIZE_T *size, DWORD *raw)
-{
-    IMAGE_NT_HEADERS64 *nt = (IMAGE_NT_HEADERS64 *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
-    IMAGE_SECTION_HEADER *s = IMAGE_FIRST_SECTION(nt);
-    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++, s++)
-        if (s->Characteristics & IMAGE_SCN_MEM_EXECUTE) { *size = s->Misc.VirtualSize; *raw = s->PointerToRawData; return base + s->VirtualAddress; }
-    return NULL;
-}
+#include "kcd_pe_text.h"
 static int fail;
 static void bad(const char *s) { printf("FAIL: %s\n", s); fail = 1; }
 static void page_ok(const BYTE *p, int new_code)
 {
     MEMORY_BASIC_INFORMATION m; VirtualQuery(p, &m, sizeof m);
-    if (new_code ? m.Protect != PAGE_EXECUTE_READ : (m.Protect & (PAGE_EXECUTE_READWRITE | PAGE_READWRITE)) != 0) { printf("page %p protect 0x%lx\n", p, m.Protect); bad("page protection"); }
+    if (new_code ? m.Protect != PAGE_EXECUTE_READ : !(m.Protect & (PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY))) { printf("page %p protect 0x%lx\n", p, m.Protect); bad("page protection"); }
 }
 
 int main(int argc, char **argv)

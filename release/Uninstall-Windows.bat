@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem 30 FPS Grass and Water Fix 1.2.1 - uninstaller for Windows.
+rem 30 FPS Grass and Water Fix 1.2.2 - uninstaller for Windows.
 rem Works from the game folder (the installer leaves a copy there as 30FPSGrassWaterFix-Uninstall.bat)
 rem or from the extracted archive (it then finds the game the same way the installer does; or drag
 rem the game folder onto this file).
@@ -15,32 +15,36 @@ set "UAL_SIZE=@UAL_SIZE@"
 set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
-echo 30 FPS Grass ^& Water Fix 1.2.1 - uninstall
+echo 30 FPS Grass ^& Water Fix 1.2.2 - uninstall
+rem the copy in the game folder works on that folder only: it must never go on to another copy of the game
+if not defined ARG if /i "%~n0"=="30FPSGrassWaterFix-Uninstall" set "ARG=%SELF%"
 call :findgame
 if not defined GAME goto :nogame
 echo Game folder: "%GAME%"
 tasklist /fi "imagename eq KingdomCome.exe" 2>nul | find /i "KingdomCome.exe" >nul && goto :running
 
-del /q "%B%\KCDGrassWater.asi" "%B%\KCDGrassWater.log" "%B%\KCDGrassWater.ini" "%B%\KCDGrassWater.cmd" 2>nul
-del /q "%B%\KCDGrassFix.asi" "%B%\KCDGrassFix.asi.off" "%B%\KCDGrassFix.log" 2>nul
-del /q "%B%\KCDWater.asi" "%B%\KCDWater.log" "%B%\KCDWater.ini" "%B%\KCDWater.cmd" 2>nul
+del /f /q "%B%\KCDGrassWater.asi" "%B%\KCDGrassWater.log" "%B%\KCDGrassWater.ini" "%B%\KCDGrassWater.cmd" 2>nul
+del /f /q "%B%\KCDGrassFix.asi" "%B%\KCDGrassFix.asi.off" "%B%\KCDGrassFix.log" 2>nul
+del /f /q "%B%\KCDWater.asi" "%B%\KCDWater.log" "%B%\KCDWater.ini" "%B%\KCDWater.cmd" 2>nul
 for %%F in (KCDGrassWater.asi KCDGrassFix.asi KCDWater.asi) do if exist "%B%\%%F" (set "ERR=Could not delete %BN%\%%F. Try right-click, Run as administrator." & goto :fail)
 echo Plugin: %BN%\KCDGrassWater.asi removed.
-if exist "%B%\KCDDLSS.asi" echo Note: Native DLSS Support is still installed and keeps its own grass fix.
+if exist "%B%\KCDDLSS.asi" echo Note: Native DLSS Support is still installed and keeps its own grass and water fix.
 if not exist "%B%\version.dll" (echo Loader: no version.dll there.& goto :done)
-call :size "%B%\version.dll" CUR
-if not "%CUR%"=="%UAL_SIZE%" (echo Loader: %BN%\version.dll is not the file this mod installs. Left alone.& goto :done)
+for %%F in ("%B%\version.dll") do set "CUR=%%~zF"
+rem no brackets around lines with a folder name: a ) in it would end them
+if not "%CUR%"=="%UAL_SIZE%" echo Loader: %BN%\version.dll is not the file this mod installs. Left alone.& goto :done
 set "OTHER="
 if exist "%B%\*.asi" set "OTHER=1"
-if exist "%B%\scripts\*.asi" set "OTHER=1"
-if exist "%B%\plugins\*.asi" set "OTHER=1"
-if defined OTHER (echo Loader: another .asi plugin is still in %BN%. version.dll left in place for it.& goto :done)
-del /q "%B%\version.dll" "%B%\Ultimate-ASI-Loader-LICENSE.txt" 2>nul
+rem the loader also looks in every folder inside these three
+for %%D in (scripts plugins update) do dir /s /b /a-d "%B%\%%D\*.asi" >nul 2>nul && set "OTHER=1"
+if defined OTHER echo Loader: another .asi plugin is still in %BN%. version.dll left in place for it.& goto :done
+del /f /q "%B%\version.dll" "%B%\Ultimate-ASI-Loader-LICENSE.txt" 2>nul
+if exist "%B%\version.dll" (set "ERR=Could not delete %BN%\version.dll. Try right-click, Run as administrator." & goto :fail)
 echo Loader: %BN%\version.dll removed.
 
 :done
 echo.
-echo Done. The game is back to its original grass and water ripple animation.
+if exist "%B%\KCDDLSS.asi" (echo Done. This mod is removed. Native DLSS Support can still make grass and ripples smooth.) else echo Done. The game is back to its original grass and water ripple animation.
 echo.
 pause
 del /q "%GAME%\30FPSGrassFix-Uninstall.bat" 2>nul
@@ -64,63 +68,7 @@ echo.
 pause
 exit /b 1
 
-:size
-set "%~2=%~z1"
-exit /b
-
+rem Paths go to the subroutines in variables (T, L), not as arguments: "call" expands a second time and would eat a % in a folder name.
 rem Game folder search: around this file, the dragged folder, then what Steam, GOG and Epic have written down themselves.
 rem Sets GAME and B, the folder in Bin that holds KingdomCome.exe (its name differs: Win64, on Epic Win64MasterMasterEpicPGO).
-:findgame
-set "GAME=" & set "B="
-call :trydir "%SELF%\..\.."
-if defined GAME exit /b
-call :trydir "%SELF%"
-if defined ARG for %%S in ("" "\.." "\..\.." "\..\..\..") do call :trydir "%ARG%%%~S"
-if defined GAME exit /b
-set "STEAM="
-for /f "tokens=2,*" %%A in ('reg query "HKCU\Software\Valve\Steam" /v SteamPath 2^>nul ^| find /i "SteamPath"') do set "STEAM=%%B"
-if not defined STEAM set "STEAM=%ProgramFiles(x86)%\Steam"
-set "STEAM=%STEAM:/=\%"
-call :trylib "%STEAM%"
-rem Steam writes this file in UTF-8: without the code page a library in a folder with letters like u-umlaut is not found.
-set "CP="
-for /f "tokens=2 delims=:." %%C in ('chcp') do set "CP=%%C"
-chcp 65001 >nul 2>nul
-if exist "%STEAM%\steamapps\libraryfolders.vdf" for /f usebackq^ tokens^=2^,4^ delims^=^" %%A in ("%STEAM%\steamapps\libraryfolders.vdf") do if /i "%%A"=="path" call :trylib "%%B"
-if defined CP chcp %CP% >nul 2>nul
-if defined GAME exit /b
-rem GOG: the folder of every installed game is in the registry
-for %%K in ("HKLM\SOFTWARE\WOW6432Node\GOG.com\Games" "HKLM\SOFTWARE\GOG.com\Games") do for /f "tokens=2,*" %%A in ('reg query %%K /s /v path 2^>nul ^| find "REG_SZ"') do call :trydir "%%B"
-if defined GAME exit /b
-rem Epic: one text file per installed game, with a line  "InstallLocation": "D:\\Games\\KingdomComeDeliverance",
-if defined CP chcp 65001 >nul 2>nul
-for %%F in ("%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests\*.item") do for /f "tokens=2,3 delims=:" %%A in ('findstr /i "InstallLocation" "%%~fF" 2^>nul') do (set "L=%%A:%%B" & call :tryepic)
-if defined CP chcp %CP% >nul 2>nul
-if defined GAME exit /b
-call :trydir "%ProgramFiles(x86)%\GOG Galaxy\Games\Kingdom Come Deliverance"
-call :trydir "%ProgramFiles%\Epic Games\KingdomComeDeliverance"
-exit /b
-:trylib
-if defined GAME exit /b
-set "L=%~1"
-set "L=%L:\\=\%"
-call :trydir "%L%\steamapps\common\KingdomComeDeliverance"
-exit /b
-:tryepic
-set "L=%L:"=%"
-set "L=%L:,=%"
-for /f "tokens=*" %%P in ("%L%") do set "L=%%P"
-set "L=%L:\\=\%"
-call :trydir "%L%"
-exit /b
-rem Any folder in Bin with KingdomCome.exe counts. With more than one the known names win: Epic's (some players have a
-rem copy of it named Win64, but Epic starts its own), then Win64 (the others are backups such as "Win64 - Copy").
-:trydir
-if defined GAME exit /b
-if exist "%~1\Bin\Win64MasterMasterEpicPGO\KingdomCome.exe" set "B=%~f1\Bin\Win64MasterMasterEpicPGO"
-if not defined B if exist "%~1\Bin\Win64\KingdomCome.exe" set "B=%~f1\Bin\Win64"
-if not defined B for /d %%V in ("%~1\Bin\*") do if exist "%%~fV\KingdomCome.exe" set "B=%%~fV"
-if not defined B exit /b
-set "GAME=%~f1"
-for %%V in ("%B%") do set "BN=Bin\%%~nxV"
-exit /b
+@KCD_FINDGAME@

@@ -34,11 +34,13 @@ then runs the two instructions the jump replaced and jumps back. The left-over t
 
 Up to 1.1.0 there were two plugins, `KCDGrassFix.asi` (grass) and `KCDWater.asi` (water). [src/plugin.c](src/plugin.c) starts both parts now; each works without the other.
 
+The source has two halves. What this mod adds to the game is [src/grass.h](src/grass.h) with [src/cave.S](src/cave.S) (grass) and [src/water/](src/water/) (ripples). The work every mod has to do (log, settings files, memory, code search, jumps, waiting for the game's DLL) is in the `src/kcd_*.h` headers, which are the same in all of the author's KCD1 mods and are compiled into each plugin.
+
 - **Loading.** [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), saved as `version.dll` in `Bin/Win64`, loads the plugin. `WHGame.dll` imports `version.dll`, and the game's own DLLs live in `Bin/Win64Shared`, so no game file is replaced.
 - **Finding the code by its bytes, not by an address.** A 201-byte pattern of the grass loop (31 wildcard bytes: one address, one jump distance and the stack slots, which may differ in another build of the game) must occur exactly once in `WHGame.dll`'s code, the 10 bytes at the hook must be the original ones, and the 34 bytes after them must match too. Anything else, for example another game version or another mod that changed this loop, and the plugin changes nothing and writes why to `KCDGrassWater.log`. The one stack slot the new code needs is copied from the matched code. The pattern is generated from the stock DLL by [src/gen_sig.py](src/gen_sig.py) into [src/sig.h](src/sig.h).
 - **When.** The plugin patches while `WHGame.dll` is being loaded, before any game code runs. If the plugin is loaded first, it waits for Windows' "DLL loaded" notification (`LdrRegisterDllNotification`) instead of polling.
 - **Never twice.** Native DLSS Support contains the same grass fix, and the old plugins may still be in the folder. The grass part recognises code that is patched already and leaves it alone. The water part makes a named kernel object while the plugin loads; a second plugin with the same fix sees it and stands down. If the old `KCDWater.asi` is loaded, it keeps the job.
-- **Memory.** The new code goes into its own page within jump range of the DLL; that page is made read+execute after writing, and the DLL's code page gets its old protection back.
+- **Memory.** The new code goes into its own page within jump range of the DLL; that page is made read+execute after writing, and the DLL's code page stays writable (another mod may be patching the same page at that moment).
 - **Small and plain.** No C runtime and no extra DLLs: the plugin imports only `KERNEL32.dll`. No file on disk changes, so Steam's "verify files" does not undo it, and removing the two files makes the game stock again.
 
 ### Linux and Steam Deck
@@ -54,7 +56,7 @@ Measured in the running game at 120 fps, following single grass points for 95 fr
 | without the fix | 22-23 of 95 (every 4th frame = 28.6 a second) | median 0.55-5.65 mm, largest 14.6 mm |
 | with the fix | 95 of 95 | median 0.13-1.49 mm, largest 3.5 mm |
 
-The total path is the same; the fix splits each jump into one small move per frame. For calm grass a few metres away that jump is about a pixel. Short, fast-shaking tufts close to the camera show it clearly. At 30 fps or below there is nothing to blend.
+The total path is the same; the fix splits each jump into one small move per frame. For calm grass a few metres away that jump is about a pixel. Short, fast-shaking tufts close to the camera show it clearly. At 30 fps and below there is hardly anything to blend.
 
 ## Water ripples: the same problem, a different fix
 
@@ -80,7 +82,8 @@ The source is in [src/water/](src/water/): `kcd_water.c` (a module with the smal
 
 ## Testing
 
-- [src/test_all.sh](src/test_all.sh) loads a real `WHGame.dll` and the plugin under Wine, in both orders, and checks with [src/test_asi.c](src/test_asi.c) that exactly the 10 bytes of the grass hook and the 7 bytes of the ripple hook changed, that the new code is right and that no page stays writable. [src/test_variants.py](src/test_variants.py) makes altered copies of the DLL for it: all code moved by 0x1f0 bytes (as in the Epic build), every open offset, vtable slot and stack slot changed, one instruction of the grass loop changed, one of the ripple function changed. Further cases: the old plugins of 1.1.0 loaded before and after the new one, and the new one loaded twice.
-- The new machine code was also run natively against reference arithmetic: 200,000 random cases matched bit for bit.
+- [src/test_all.sh](src/test_all.sh) loads a real `WHGame.dll` and the plugin under Wine, in both orders, and checks with [src/test_asi.c](src/test_asi.c) that exactly the 10 bytes of the grass hook and the 7 bytes of the ripple hook changed, that the new code is right and not writable. [src/test_variants.py](src/test_variants.py) makes altered copies of the DLL for it: all code moved by 0x1f0 bytes (as in the Epic build), every open offset, vtable slot and stack slot changed, one instruction of the grass loop changed, one of the ripple function changed, the grass loop present twice, the code after it changed, an address that leads out of the DLL, the hook already changed by something else. Further cases: the old plugins of 1.1.0 loaded before and after the new one, and the new one loaded twice.
+- [src/test_cave.c](src/test_cave.c) runs the new machine code natively against reference arithmetic: 200,000 random cases match bit for bit, and the bytes are the ones the plugin ships.
 - Real game (Steam 1.9.8): Windows 11 and Bazzite, alone and next to Native DLSS Support, with ripples made by a test plugin during a recorded ride through a lake: every frame blended, no fallback. The grass part also ran on the Steam Deck (SteamOS 3.9.5) in 1.0.0.
-- [release/test_linux_install.sh](release/test_linux_install.sh): 44 tests of the Linux installer and uninstaller against fake Steam setups (Steam running or closed, several libraries, launch options already set, a foreign `version.dll`, a damaged download, Native DLSS Support and the CPU Performance Patch installed next to it, updates from 1.0.0 and 1.1.0).
+- [release/test_linux_install.sh](release/test_linux_install.sh): 82 tests of the Linux installer and uninstaller against fake Steam setups (Steam running or closed, several libraries, launch options already set, a foreign `version.dll`, a damaged download, Native DLSS Support and the CPU Performance Patch installed next to it, updates from 1.0.0 and 1.1.0, Heroic copies, Flatpak Steam, linked folders, Proton still closing).
+- [release/test_windows_install.ps1](release/test_windows_install.ps1): 30 tests of the Windows installer and uninstaller in temporary folders (Steam, GOG and Epic detection, unusual paths, read-only files, files in use).

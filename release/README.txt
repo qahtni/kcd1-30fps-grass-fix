@@ -1,4 +1,4 @@
-30 FPS GRASS & WATER FIX 1.2.1
+30 FPS GRASS & WATER FIX 1.2.2
 High Framerate Water and Grass
 Kingdom Come: Deliverance (Steam, 1.9.8)
 Author: mrtaxerman
@@ -66,6 +66,9 @@ If neither was possible, the installer says so and shows the exact launch
 options to type in: right-click the game > Properties > General > Launch
 Options. For a game somewhere else, add its folder:
   bash Install-Linux-SteamDeck.sh "/path/to/KingdomComeDeliverance"
+A copy that Heroic or Lutris starts does not use Steam's settings: add the
+environment variable WINEDLLOVERRIDES with the value version=n,b to the
+game's settings there. The installer reminds you.
 
 INSTALL BY HAND (NO SCRIPT)
 To open the game folder: in Steam, right-click Kingdom Come: Deliverance >
@@ -83,13 +86,14 @@ After starting the game, Bin\Win64\KCDGrassWater.log says
 to see on short, shaking tufts of grass close to the camera in windy weather;
 the water difference on the rings around you while you walk through shallow
 water.
-At 30 fps or below nothing changes.
+At 30 fps and below there is hardly any difference.
 
 TURNING THE WATER PART OFF
 Create a text file Bin\Win64\KCDGrassWater.ini with the single line
   mode 0
 and the game keeps its own ripple animation. Delete the file to turn the
-fix on again.
+fix on again. If Native DLSS Support is installed too, also set
+SmoothRipples = 0 in its KCDDLSS.ini: it has the water fix built in.
 
 OTHER MODS BY THE SAME AUTHOR
 All of them can be installed together, in any order.
@@ -127,6 +131,16 @@ GOOD TO KNOW
   game then shows its own ripples.
 
 CHANGES
+1.2.2
+- Installers: Kingdom Come: Deliverance II is not taken for the game any more.
+- Installers: the game is found when its path has a % in it, when its folder
+  is a link, and when the archive was extracted into the game folder.
+- Linux: for a Heroic or Lutris copy the installer now says what to set there,
+  and uninstalling it no longer touches the settings of the Steam copy.
+- Linux: waits until Proton has really closed before it changes the prefix;
+  no false alarm because of a second Steam account.
+- Uninstallers say so when a file could not be deleted.
+- KCDGrassWater.ini also works when saved as Unicode or UTF-8 with BOM.
 1.2.1
 - Fixed: below 40 fps the ripples moved less evenly than without the mod.
   They now move like the game's own there. Above 40 fps nothing changes.

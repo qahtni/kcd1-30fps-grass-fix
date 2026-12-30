@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 30 FPS Grass & Water Fix 1.2.1 - uninstaller for Steam Deck / Linux (Proton).
+# 30 FPS Grass & Water Fix 1.2.2 - uninstaller for Steam Deck / Linux (Proton).
 #   bash 30FPSGrassWaterFix-Uninstall.sh       (in the game folder, put there by the installer)
 #   bash Uninstall-Linux-SteamDeck.sh [game folder] (in the extracted archive)
 # What it does (nothing else):
@@ -10,7 +10,7 @@
 #      plugin is left there (another plugin would still need it).
 #   4. If the loader was deleted: removes the line "version"="native,builtin" from the game's
 #      Proton prefix and WINEDLLOVERRIDES="version=n,b" from its Steam launch options (Steam has to
-#      be closed for that; backups kept).
+#      be closed for that; backups kept). Only for the copy that Steam starts.
 set -u
 
 if [ ! -t 1 ] && [ -z "${GAF_TERM:-}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
@@ -21,81 +21,12 @@ fi
 UAL_SHA=@UAL_SHA@   # the version.dll this mod installs
 LINE='"version"="native,builtin"'
 die() { echo; echo "ERROR: $*"; echo "Nothing more was changed."; exit 1; }
-sha() { sha256sum "$1" | cut -d' ' -f1; }
-sub() { find "$1" -maxdepth 1 -type d -iname "$2" 2>/dev/null | head -n 1; }   # folder by name, any case (GOG has "bin")
-bin_dir() {  # the folder in Bin that holds KingdomCome.exe (its name differs: Win64, on Epic Win64MasterMasterEpicPGO)
-  # more than one: the known names win, Epic's first (some have a copy of it named Win64); the others are backups
-  local b l; b=$(sub "$1" bin); [ -n "$b" ] || return 1
-  l=$(find "$b" -mindepth 2 -maxdepth 2 -type f -iname kingdomcome.exe -printf '%h\n' 2>/dev/null | sort); [ -n "$l" ] || return 1
-  { grep -i '/win64mastermasterepicpgo$' <<< "$l"; grep -i '/win64$' <<< "$l"; echo "$l"; } | head -n 1
-}
-is_game() { bin_dir "$1" >/dev/null; }
-heroic_dirs() {  # install folders of the Epic and GOG games in Heroic (native and Flatpak)
-  local c
-  for c in "$HOME/.config/heroic" "$HOME/.var/app/com.heroicgameslauncher.hgl/config/heroic"; do
-    cat "$c/legendaryConfig/legendary/installed.json" "$c/gog_store/installed.json" 2>/dev/null |
-      grep -oE '"install_path"[[:space:]]*:[[:space:]]*"[^"]+"' | sed 's/^.*:[[:space:]]*"//; s/"$//'
-  done
-}
-steam_libs() {
-  local r
-  for r in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/root" \
-           "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam" "$HOME/.var/app/com.valvesoftware.Steam/data/Steam"; do
-    [ -d "$r/steamapps" ] || continue
-    echo "$r"; sed -n 's/^[[:space:]]*"path"[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$r/steamapps/libraryfolders.vdf" 2>/dev/null
-  done
-}
-find_game() {
-  local d lib
-  for d in "$SELF" "$SELF/../.."; do is_game "$d" && { (cd "$d" && pwd -P); return; }; done
-  steam_libs | while IFS= read -r lib; do d=$lib/steamapps/common/KingdomComeDeliverance; is_game "$d" && (cd "$d" && pwd -P); done
-  heroic_dirs | while IFS= read -r d; do is_game "$d" && (cd "$d" && pwd -P); done
-  find "$HOME/Games" -maxdepth 6 -type f -ipath '*/bin/*/kingdomcome.exe' -printf '%h\n' 2>/dev/null |
-    while IFS= read -r d; do d=$(dirname "$(dirname "$d")"); is_game "$d" && (cd "$d" && pwd -P); done
-}
-steam_roots() {
-  local r
-  for r in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/root" \
-           "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam" "$HOME/.var/app/com.valvesoftware.Steam/data/Steam"; do
-    [ -d "$r/userdata" ] && (cd "$r" && pwd -P)
-  done | awk '!seen[$0]++'
-}
-user_configs() {
-  local r f
-  steam_roots | while IFS= read -r r; do
-    for f in "$r"/userdata/*/config/localconfig.vdf; do
-      [ -f "$f" ] && [ "$(basename "$(dirname "$(dirname "$f")")")" != 0 ] && echo "$(stat -c %Y "$f") $f"
-    done
-  done | sort -rn | cut -d' ' -f2-   # newest first: the account in use
-}
-steam_running() { pgrep -x steam >/dev/null; }
-lo_py() {  # Steam launch option editor (source: tools/release/launch_option.py)
-  python3 -I - "$@" <<'GAF_PY'
-@LAUNCH_OPTION_PY@
-GAF_PY
-}
-wait_steam_closed() {
-  local a i
-  while steam_running; do
-    echo "Steam is running. Steam saves its settings when it closes, which would undo this change."
-    [ -t 0 ] || return 1
-    echo "Close Steam now: Steam menu > Exit (Desktop Mode: right-click the Steam icon in the taskbar > Exit Steam)."
-    read -r -p "Press Enter when Steam is closed, or type S and press Enter to skip this step: " a || return 1
-    case $a in s|S) return 1;; esac
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do steam_running || break; read -r -t 1 _ < /dev/null; done
-  done
-  return 0
-}
-prefix_busy() {
-  local p
-  for p in $(pgrep -x wineserver); do
-    tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qxF "WINEPREFIX=$1" && return 0
-  done
-  return 1
-}
+@KCD_COMMON@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "30 FPS Grass & Water Fix 1.2.1 - uninstall"
+echo "30 FPS Grass & Water Fix 1.2.2 - uninstall"
+# the copy in the game folder works on that folder only: it must never go on to another copy of the game
+[ $# = 0 ] && [ "$(basename "$0")" = 30FPSGrassWaterFix-Uninstall.sh ] && set -- "$SELF"
 if [ $# -ge 1 ]; then
   is_game "$1" || die "No Kingdom Come: Deliverance in $1 (it is the folder with Bin, Data and Engine)."
   GAME=$(cd "$1" && pwd -P)
@@ -110,25 +41,36 @@ B=$(bin_dir "$GAME"); BN=${B#"$GAME"/}
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
 
 rm -f "$B/KCDGrassWater.asi" "$B/KCDGrassWater.log" "$B/KCDGrassWater.ini" "$B/KCDGrassWater.cmd" "$B/KCDGrassFix.asi" "$B/KCDGrassFix.asi.off" \
-  "$B/KCDGrassFix.log" "$B/KCDWater.asi" "$B/KCDWater.log" "$B/KCDWater.ini" "$B/KCDWater.cmd" && echo "Plugin: $BN/KCDGrassWater.asi removed."
-[ -e "$B/KCDDLSS.asi" ] && echo "Note: Native DLSS Support is still installed and keeps its own grass fix."
+  "$B/KCDGrassFix.log" "$B/KCDWater.asi" "$B/KCDWater.log" "$B/KCDWater.ini" "$B/KCDWater.cmd" ||
+  die "Could not delete the plugin from $B (no permission?)."
+echo "Plugin: $BN/KCDGrassWater.asi removed."
+[ -e "$B/KCDDLSS.asi" ] && echo "Note: Native DLSS Support is still installed and keeps its own grass and water fix."
 LOADER_GONE=0
 if [ ! -e "$B/version.dll" ]; then
   echo "Loader: no version.dll there."; LOADER_GONE=1
 elif [ "$(sha "$B/version.dll")" != "$UAL_SHA" ]; then
   echo "Loader: $BN/version.dll is not the file this mod installs. Left alone."
-elif [ -n "$(find "$B" "$B/scripts" "$B/plugins" -maxdepth 1 -iname '*.asi' 2>/dev/null | head -n 1)" ]; then
+elif other_asi; then
   echo "Loader: another .asi plugin is still in $BN. version.dll left in place for it."
 else
-  rm -f "$B/version.dll" "$B/Ultimate-ASI-Loader-LICENSE.txt" && echo "Loader: $BN/version.dll removed."; LOADER_GONE=1
+  rm -f "$B/version.dll" "$B/Ultimate-ASI-Loader-LICENSE.txt" || die "Could not delete $BN/version.dll (no permission?)."
+  echo "Loader: $BN/version.dll removed."; LOADER_GONE=1
 fi
 
-if [ $LOADER_GONE = 1 ]; then
+if [ $LOADER_GONE = 1 ] && ! steam_copy; then
+  echo "This copy is not started by Steam: Steam's settings are left alone. You can remove the environment variable"
+  echo "WINEDLLOVERRIDES (value version=n,b) from the game's settings in Heroic or Lutris; it does nothing without the loader."
+elif [ $LOADER_GONE = 1 ] && other_steam_copy; then
+  echo "Steam settings: left alone, another copy of the game in Steam still has a loader and needs them."
+elif [ $LOADER_GONE = 1 ] && [ -n "$(lost_steam_copy)" ]; then
+  echo "Steam settings: left alone. Steam also has the game in $(lost_steam_copy | head -n 1),"
+  echo "a drive that is not connected now, and a copy there may need them. Without the loader they do nothing."
+elif [ $LOADER_GONE = 1 ]; then
   while IFS= read -r r; do
     [ -n "$r" ] || continue
-    LC_ALL=C grep -qxF "$LINE" "$r" || continue
+    prefix_has "$r" || continue
     pfx=$(dirname "$r")
-    for i in 1 2 3 4 5 6 7 8 9 10; do prefix_busy "$pfx" || break; read -r -t 1 _ < /dev/null; done
+    for i in 1 2 3 4 5 6 7 8 9 10; do prefix_busy "$pfx" || break; sleep 1; done
     prefix_busy "$pfx" && die "Proton is still running for this game. Wait a few seconds and run this again."
     cp -p "$r" "$r.grassfix-backup" || die "Could not back up $r."
     LC_ALL=C awk -v line="$LINE" '
@@ -157,4 +99,5 @@ fi
 
 rm -f "$GAME/30FPSGrassFix-Uninstall.sh" "$GAME/30FPSGrassWaterFix-Uninstall.sh"
 echo
-echo "Done. The game is back to its original grass and water ripple animation."
+if [ -e "$B/KCDDLSS.asi" ]; then echo "Done. This mod is removed. Native DLSS Support can still make grass and ripples smooth."
+else echo "Done. The game is back to its original grass and water ripple animation."; fi

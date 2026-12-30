@@ -16,10 +16,12 @@ case "$1 $2" in
   "-x steam") n=$(cat "$FAKE/steam_left" 2>/dev/null || echo 0)
               if [ "$n" -gt 0 ]; then echo $((n - 1)) > "$FAKE/steam_left"; echo 4242; exit 0; fi; exit 1;;
   "-f "*) [ -e "$FAKE/game" ] && { echo 4343; exit 0; }; exit 1;;
+  "-x wineserver") p=$(cat "$FAKE/wineserver" 2>/dev/null) && kill -0 "$p" 2>/dev/null && { echo "$p"; exit 0; };;
 esac
 exit 1
 P
-chmod 755 "$T/bin/pgrep"
+printf '#!/bin/bash\necho x >> "$FAKE/slept"; exec /bin/sleep 0.1\n' > "$T/bin/sleep"   # the scripts' waits, ten times faster and counted
+chmod 755 "$T/bin/pgrep" "$T/bin/sleep"
 
 setup() {  # fresh fake home: Steam root + second library holding the game and its prefix
   rm -rf "$T/h" "$T/lib2" "$T/fake"; mkdir -p "$T/fake"
@@ -184,6 +186,164 @@ check "old uninstaller and plugin removed, new files in" '[ $RC = 0 ] && noold &
 echo "19. next to the other plugin mods (CPU Performance Patch): uninstall leaves them working"
 setup; run "$PKG/Install-Linux-SteamDeck.sh"; echo p > "$B/KCDPerf.asi"; echo i > "$B/KCDPerf.ini"; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
 check "KCDPerf files, loader, prefix line and launch option kept" '[ "$(cat "$B/KCDPerf.asi")" = p ] && [ "$(cat "$B/KCDPerf.ini")" = i ] && [ -f "$B/version.dll" ] && [ "$(regline)" = 1 ] && [ "$(lo "$LC1")" = "$WANT" ]'
+
+setlo() { python3 -I - "$1" "$2" <<'P'
+import re, sys
+s = open(sys.argv[1]).read(); i = s.index('"379430"'); j = s.index('"LaunchOptions"', i); k = s.index("\n", j)
+open(sys.argv[1], "w").write(s[:j] + '"LaunchOptions"\t\t"' + sys.argv[2].replace("\\", "\\\\").replace('"', '\\"') + '"' + s[k:])
+P
+}
+heroic() {  # a Heroic copy of the game (Epic layout) in $1
+  HG=$1; HB=$HG/Bin/Win64MasterMasterEpicPGO; mkdir -p "$HB" "$H/.config/heroic/legendaryConfig/legendary"; echo exe > "$HB/KingdomCome.exe"
+  printf '{\n "Eel": {\n  "install_path": "%s"\n }\n}\n' "$HG" > "$H/.config/heroic/legendaryConfig/legendary/installed.json"
+}
+wineserver() { env WINEPREFIX="$(dirname "$REG")/" /bin/sleep "$1" & WS=$!; echo $WS > "$T/fake/wineserver"; }   # Proton writes the slash at the end
+
+echo "20. only a Heroic copy, Steam installed too"
+setup; rm -rf "$GAME"; heroic "$H/Heroic Games/KCD"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "files in the Epic folder, told to set the variable in Heroic" '[ $RC = 0 ] && [ -f "$HB/KCDGrassWater.asi" ] && [ -f "$HB/version.dll" ] && grep -q "not started by Steam" "$T/out" && grep -q "name WINEDLLOVERRIDES, value version=n,b" "$T/out"'
+check "Steam's settings untouched" 'cmp -s "$LC1" "$T/fake/lc1.orig" && cmp -s "$LC2" "$T/fake/lc2.orig" && cmp -s "$REG" "$T/fake/reg.orig"'
+echo "21. a Steam copy with another plugin mod and a Heroic copy: uninstall from the Heroic one"
+setup; run "$PKG/Install-Linux-SteamDeck.sh"; echo p > "$B/KCDPerf.asi"; heroic "$H/Games/KCD"; run "$PKG/Install-Linux-SteamDeck.sh" "$HG"; run "$HG/30FPSGrassWaterFix-Uninstall.sh"
+check "Heroic copy clean" '[ $RC = 0 ] && [ ! -e "$HB/KCDGrassWater.asi" ] && [ ! -e "$HB/version.dll" ]'
+check "the Steam copy still loads its plugins" '[ -f "$B/version.dll" ] && [ "$(regline)" = 1 ] && [ "$(lo "$LC1")" = "$WANT" ]'
+echo "22. Proton is still shutting down"
+setup; env WINEPREFIX="$(dirname "$REG")/" /bin/bash -c 'while [ ! -s "$1" ]; do /bin/sleep 0.02; done' x "$T/fake/slept" & WS=$!; echo $WS > "$T/fake/wineserver"   # ends once the installer has waited
+run "$PKG/Install-Linux-SteamDeck.sh"
+check "waited for it, then set the prefix line" '[ $RC = 0 ] && ! kill -0 $WS 2>/dev/null && [ -s "$T/fake/slept" ] && [ "$(regline)" = 1 ]'
+setup; wineserver 30; run "$PKG/Install-Linux-SteamDeck.sh"; kill $WS
+check "still there after ten waits: stops, prefix untouched" '[ $RC = 1 ] && [ "$(wc -l < "$T/fake/slept")" = 10 ] && grep -q "Proton is still running" "$T/out" && cmp -s "$REG" "$T/fake/reg.orig"'
+echo "23. the game folder is a link to another drive"
+setup; mkdir -p "$T/lib2/disk"; mv "$GAME" "$T/lib2/disk/KCD"; ln -s "$T/lib2/disk/KCD" "$GAME"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "found by itself, Steam settings set" '[ $RC = 0 ] && [ -f "$B/KCDGrassWater.asi" ] && [ "$(regline)" = 1 ] && [ "$(lo "$LC1")" = "$WANT" ]'
+run "$PKG/Uninstall-Linux-SteamDeck.sh" "$GAME"
+check "uninstall through the link" '[ $RC = 0 ] && [ ! -e "$B/version.dll" ] && cmp -s "$REG" "$T/fake/reg.orig" && cmp -s "$LC1" "$T/fake/lc1.orig"'
+echo "24. Win64 is a link, another plugin mod is in it"
+setup; mv "$B" "$T/lib2/w64"; ln -s "$T/lib2/w64" "$B"; run "$PKG/Install-Linux-SteamDeck.sh"; echo p > "$B/KCDPerf.asi"; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
+check "the loader stays for it" '[ $RC = 0 ] && [ ! -e "$B/KCDGrassWater.asi" ] && [ -f "$B/version.dll" ] && [ "$(regline)" = 1 ]'
+echo "25. a second Steam account that never started a game"
+setup; printf '"UserLocalConfigStore"\n{\n\t"friends"\n\t{\n\t}\n}\n' > "$LC2"; cp -p "$LC2" "$T/fake/lc2.orig"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "no false alarm, its file untouched" '[ $RC = 0 ] && [ "$(lo "$LC1")" = "$WANT" ] && ! grep -q -e "not added" -e IMPORTANT "$T/out" && cmp -s "$LC2" "$T/fake/lc2.orig"'
+echo 1000 > "$T/fake/steam_left"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "again with Steam open: already set" 'grep -q "launch option: already set" "$T/out"'
+echo "26. launch options with other settings for version.dll"
+setup; rm "$LC2"; setlo "$LC1" 'WINEDLLOVERRIDES="version,dinput8=n,b" %command%'; cp -p "$LC1" "$T/fake/lc1.orig"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "a group with the right setting is accepted" 'grep -q "launch option: already set" "$T/out" && cmp -s "$LC1" "$T/fake/lc1.orig"'
+setup; rm "$LC2"; setlo "$LC1" 'WINEDLLOVERRIDES="d3d9=n;version,dinput8=b" %command% -x'; cp -p "$LC1" "$T/fake/lc1.orig"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "another setting is left alone, with a line that can be typed in" 'cmp -s "$LC1" "$T/fake/lc1.orig" && grep -qxF "    WINEDLLOVERRIDES=\"d3d9=n;dinput8=b;version=n,b\" %command% -x" "$T/out"'
+setup; rm "$LC2"; setlo "$LC1" 'WINEDLLOVERRIDES=dinput8="n,b" %command%'; cp -p "$LC1" "$T/fake/lc1.orig"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "unusual quotes: left alone, told to keep what is there" 'cmp -s "$LC1" "$T/fake/lc1.orig" && grep -q "cannot edit" "$T/out" && grep -q "already, keep it" "$T/out"'
+setup; rm "$LC2"; setlo "$LC1" 'bash -c "export WINEDLLOVERRIDES=dxgi=n,b && exec %command%"'; cp -p "$LC1" "$T/fake/lc1.orig"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "a setting inside quotes: left alone" 'cmp -s "$LC1" "$T/fake/lc1.orig" && grep -q "cannot edit" "$T/out"'
+setup; rm "$LC2"; setlo "$LC1" 'WINEDLLOVERRIDES="version=b" %command%'; run "$PKG/Install-Linux-SteamDeck.sh"; cp "$T/out" "$T/o1"; setup; rm "$LC2"; setlo "$LC1" 'env "WINEDLLOVERRIDES=version=b" %command%'; run "$PKG/Install-Linux-SteamDeck.sh"
+check "prefix set, but another setting in the launch options wins: says the fix will not load" '[ "$(regline)" = 1 ] && grep -q "IMPORTANT: the fix will not load yet" "$T/out" && ! grep -q "still loads" "$T/out" && grep -q "IMPORTANT: the fix will not load yet" "$T/o1" && ! grep -q "still loads" "$T/o1"'
+setup; rm "$LC2"; setlo "$LC1" 'cd /tmp && gamemoderun %command%'; run "$PKG/Install-Linux-SteamDeck.sh"
+check "several commands: options untouched, the whole line to enter is shown" '[ "$(lo "$LC1")" = "cd /tmp && gamemoderun %command%" ] && grep -qF "    cd /tmp && gamemoderun env WINEDLLOVERRIDES=version=n,b %command%" "$T/out" && grep -q "still loads" "$T/out"'
+echo "27. archive extracted into the folder of another copy"
+setup; HG=$T/lib2/other; HB=$HG/Bin/Win64; mkdir -p "$HB"; echo exe > "$HB/KingdomCome.exe"; cp -a "$PKG" "$HG/30FPSGrassWaterFix"; run "$HG/30FPSGrassWaterFix/Install-Linux-SteamDeck.sh"
+check "that copy gets it, the Steam copy stays as it was" '[ $RC = 0 ] && [ -f "$HB/KCDGrassWater.asi" ] && [ ! -e "$B/KCDGrassWater.asi" ] && cmp -s "$REG" "$T/fake/reg.orig"'
+if [ "$(id -u)" != 0 ]; then
+  echo "28. uninstall without write permission"
+  setup; run "$PKG/Install-Linux-SteamDeck.sh"; chmod 555 "$B"; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"; chmod 755 "$B"
+  check "says so, no Done" '[ $RC = 1 ] && grep -q "Could not delete the plugin" "$T/out" && ! grep -q "^Done" "$T/out" && [ -f "$B/version.dll" ] && [ "$(regline)" = 1 ]'
+fi
+echo "29. Flatpak Steam"
+setup; mkdir -p "$H/.var/app/com.valvesoftware.Steam/.local/share"; rm "$H/.steam/steam"; mv "$ST" "$H/.var/app/com.valvesoftware.Steam/.local/share/Steam"; ST=$H/.var/app/com.valvesoftware.Steam/.local/share/Steam; LC1=$ST/userdata/111/config/localconfig.vdf
+run "$PKG/Install-Linux-SteamDeck.sh"
+check "game found, both settings set" '[ $RC = 0 ] && [ -f "$B/KCDGrassWater.asi" ] && [ "$(regline)" = 1 ] && [ "$(lo "$LC1")" = "$WANT" ]'
+
+echo "30. Heroic: Kingdom Come 2 next to the game, other letters and a comma in the path"
+setup; rm -rf "$GAME"; K2="$H/Heroic/KingdomComeDeliverance2"; mkdir -p "$K2/Bin/Win64MasterMasterEpicPGO"; echo exe > "$K2/Bin/Win64MasterMasterEpicPGO/KingdomCome.exe"; heroic "$H/Hüte, größer/KCD"
+python3 -I -c 'import json, sys; json.dump({"a": {"install_path": sys.argv[1]}, "b": {"install_path": sys.argv[2]}}, open(sys.argv[3], "w"), indent=1)' "$K2" "$HG" "$H/.config/heroic/legendaryConfig/legendary/installed.json"
+run "$PKG/Install-Linux-SteamDeck.sh"
+check "the right one gets it" '[ $RC = 0 ] && [ -f "$HB/KCDGrassWater.asi" ] && [ ! -e "$K2/Bin/Win64MasterMasterEpicPGO/KCDGrassWater.asi" ]'
+mkdir -p "$T/lib2/k/Data/Levels/trosecko" "$T/lib2/k/Bin/Win64"; echo exe > "$T/lib2/k/Bin/Win64/KingdomCome.exe"; run "$PKG/Install-Linux-SteamDeck.sh" "$T/lib2/k"
+check "Kingdom Come 2 in a folder with another name is refused" '[ $RC = 1 ] && [ ! -e "$T/lib2/k/Bin/Win64/KCDGrassWater.asi" ]'
+
+setup; mkdir -p "$T/lib2/k/Data/Levels/trosecko" "$T/lib2/k/Bin/Win64"; echo exe > "$T/lib2/k/Bin/Win64/KingdomCome.exe"; run "$PKG/Install-Linux-SteamDeck.sh" "$T/lib2/k"
+check "a folder that is not the game: error, the Steam copy stays as it is" '[ $RC = 1 ] && [ ! -e "$B/KCDGrassWater.asi" ]'
+
+echo "31. launch options that are already there (table shared with the CPU Performance Patch)"
+python3 -I - "$(dirname "$0")/launch_option.py" <<'P' > "$T/out"
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("lo", sys.argv[1]); lo = importlib.util.module_from_spec(spec); spec.loader.exec_module(lo)
+W, V = "WINEDLLOVERRIDES=", '"version=n,b"'
+T = [  # before, after, state, after removing it again
+    ("", W + V + " %command%", "added", ""),
+    ("-devmode", W + V + " %command% -devmode", "added", "-devmode"),
+    ("gamemoderun %command% -x", W + V + " gamemoderun %command% -x", "added", "gamemoderun %command% -x"),
+    (W + V + " %command%", None, "already", ""),
+    (W + "version=n,b %command%", None, "already", ""),
+    (W + "'dxgi=n;version=native' %command%", None, "already", W + "'dxgi=n;version=native' %command%"),
+    (W + '"dinput8,version=n,b" %command%', None, "already", W + '"dinput8,version=n,b" %command%'),
+    (W + '"dinput8=n,b" mangohud %command%', W + '"dinput8=n,b;version=n,b" mangohud %command%', "added", W + '"dinput8=n,b" mangohud %command%'),
+    (W + '"version=b" %command%', None, "other", W + '"version=b" %command%'),
+    (W + V, W + V + " %command%", "added", ""),
+    (W + '"dinput8=n,b" -devmode', W + '"dinput8=n,b;version=n,b" %command% -devmode', "added", W + '"dinput8=n,b" %command% -devmode'),
+    (W + '"dinput8=n,b;version=n,b" ' + W + '"dxgi=n,b" %command%', W + '"dinput8=n,b;version=n,b" ' + W + '"dxgi=n,b;version=n,b" %command%', "added", W + '"dinput8=n,b" ' + W + '"dxgi=n,b" %command%'),
+    (W + 'dinput8="n,b" %command%', None, "odd", W + 'dinput8="n,b" %command%'),
+    ('bash -c "export ' + W + 'dxgi=n,b && exec %command%"', None, "odd", 'bash -c "export ' + W + 'dxgi=n,b && exec %command%"'),
+    ('env "' + W + 'dxgi=n,b;version=n,b" %command%', None, "already", 'env "' + W + 'dxgi=n,b;version=n,b" %command%'),
+    ('env "' + W + 'dxgi=n,b" %command% version=b', None, "odd", 'env "' + W + 'dxgi=n,b" %command% version=b'),
+    ('env "' + W + 'version=b" %command%', None, "other", 'env "' + W + 'version=b" %command%'),
+    ("A='x\"y' " + W + '"dxgi=n" %command%', "A='x\"y' " + W + '"dxgi=n;version=n,b" %command%', "added", "A='x\"y' " + W + '"dxgi=n" %command%'),
+    ("%command% " + W + V, W + V + " %command% " + W + V, "added", W + V),
+]
+bad = 0
+for before, after, state, back in T:
+    new, st = lo.add_value(before); want = before if after is None else after
+    rem = lo.remove_value(new); again = lo.add_value(new)
+    good = new == want and st == state and rem == back and (state in ("other", "odd") or again == (new, "already"))
+    bad += not good
+    print("ok  " if good else "BAD ", repr(before), "->", repr(new), st, "->", repr(rem))
+for before, want in ((W + '"version=b" %command%', W + V + " %command%"), (W + '"a,version=b;x=n" %command%', W + '"x=n;a=b;version=n,b" %command%')):
+    new = lo.add_value(before, True)[0]; good = new == want; bad += not good; print("ok  " if good else "BAD ", "suggest", repr(before), "->", repr(new))
+print("table bad:", bad)
+P
+check "table of launch options" 'grep -qx "table bad: 0" "$T/out"'
+setup; python3 -I - "$LC1" <<'P'
+import sys
+b = open(sys.argv[1], "rb").read(); i = b.index(b'"-novid'); open(sys.argv[1], "wb").write(b[:i + 1] + b"\xfc " + b[i + 1:])
+P
+run "$PKG/Install-Linux-SteamDeck.sh"; check "a damaged letter elsewhere in the file: still set, letter kept" 'grep -qa "version=n,b" "$LC1" && LC_ALL=C grep -qa "$(printf "\"\\374 -novid")" "$LC1"'
+
+echo "32. uninstall while a plugin remains in a folder below"
+for d in plugins/Other scripts update/a/b Scripts PlugIns/x; do
+  setup; run "$PKG/Install-Linux-SteamDeck.sh"; mkdir -p "$B/$d"; echo p > "$B/$d/Other.asi"; run "$PKG/Uninstall-Linux-SteamDeck.sh"
+  check "$d: loader kept" '[ $RC = 0 ] && [ -f "$B/version.dll" ] && [ ! -e "$B/KCDGrassWater.asi" ]'
+done
+
+if [ "$(id -u)" != 0 ]; then
+  setup; run "$PKG/Install-Linux-SteamDeck.sh"; mkdir -p "$B/plugins/x"; chmod 000 "$B/plugins/x"; run "$PKG/Uninstall-Linux-SteamDeck.sh"; chmod 755 "$B/plugins/x"
+  check "a plugin folder that cannot be read: loader kept" '[ $RC = 0 ] && [ -f "$B/version.dll" ] && [ "$(regline)" = 1 ]'
+fi
+
+copy2() {  # a second Steam (Flatpak) with its own copy of the game
+  S2=$H/.var/app/com.valvesoftware.Steam/.local/share/Steam; G2=$S2/steamapps/common/KingdomComeDeliverance; B2=$G2/Bin/Win64; mkdir -p "$B2"; echo exe > "$B2/KingdomCome.exe"
+}
+echo "33. two copies of the game in Steam"
+setup; copy2; run "$PKG/Install-Linux-SteamDeck.sh" "$GAME"; run "$PKG/Install-Linux-SteamDeck.sh" "$G2"; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
+check "uninstall from one: the settings stay for the other" '[ $RC = 0 ] && [ ! -e "$B/version.dll" ] && [ -f "$B2/version.dll" ] && [ "$(regline)" = 1 ] && [ "$(lo "$LC1")" = "$WANT" ]'
+run "$G2/30FPSGrassWaterFix-Uninstall.sh"
+check "then from the other: settings gone too" '[ $RC = 0 ] && [ ! -e "$B2/version.dll" ] && cmp -s "$REG" "$T/fake/reg.orig" && cmp -s "$LC1" "$T/fake/lc1.orig"'
+setup; copy2; run "$PKG/Install-Linux-SteamDeck.sh" "$GAME"; run "$PKG/Install-Linux-SteamDeck.sh" "$G2"; rm "$B/KingdomCome.exe"; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
+check "uninstaller in a folder without the game: error, the other copy stays as it is" '[ $RC = 1 ] && [ -f "$B2/KCDGrassWater.asi" ] && [ -f "$B2/version.dll" ] && [ -f "$G2/30FPSGrassWaterFix-Uninstall.sh" ]'
+
+setup; run "$PKG/Install-Linux-SteamDeck.sh"
+printf '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n\t"1"\n\t{\n\t\t"path"\t\t"%s"\n\t\t"apps"\n\t\t{\n\t\t\t"379430"\t\t"1"\n\t\t}\n\t}\n\t"2"\n\t{\n\t\t"path"\t\t"%s"\n\t\t"apps"\n\t\t{\n\t\t\t"%s"\t\t"1"\n\t\t}\n\t}\n}\n' "$ST" "$L2" "$T/sdcard" 379430 > "$ST/steamapps/libraryfolders.vdf"
+run "$PKG/Uninstall-Linux-SteamDeck.sh"
+check "the game is also on a drive that is not connected: loader removed, Steam settings stay" '[ $RC = 0 ] && [ ! -e "$B/version.dll" ] && [ "$(regline)" = 1 ] && grep -q "drive that is not connected" "$T/out" && grep -qF "$T/sdcard" "$T/out"'
+setup; run "$PKG/Install-Linux-SteamDeck.sh"; sed -i 's|^}$|\t"2"\n\t{\n\t\t"path"\t\t"/nowhere/sdcard"\n\t\t"apps"\n\t\t{\n\t\t\t"220"\t\t"1"\n\t\t}\n\t}\n}|' "$ST/steamapps/libraryfolders.vdf"
+run "$PKG/Uninstall-Linux-SteamDeck.sh"
+check "a drive that is not connected without the game on it changes nothing: Steam settings removed" '[ $RC = 0 ] && grep -q nowhere "$ST/steamapps/libraryfolders.vdf" && [ "$(regline)" = 0 ]'
+echo "34. files that are links into another place"
+setup; echo mine > "$T/lib2/a"; echo mine > "$T/lib2/b"; ln "$T/lib2/a" "$B/KCDGrassWater.asi"; run "$PKG/Install-Linux-SteamDeck.sh"; R1=$RC; ln -sf "$T/lib2/b" "$B/KCDGrassWater.asi"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "the other place is not changed" '[ $R1 = 0 ] && [ $RC = 0 ] && [ "$(cat "$T/lib2/a" "$T/lib2/b" | tr -d "\n")" = minemine ] && [ ! -L "$B/KCDGrassWater.asi" ]'
+
+echo "35. last line next to Native DLSS Support"
+setup; echo d > "$B/KCDDLSS.asi"; run "$PKG/Install-Linux-SteamDeck.sh"; cp "$T/out" "$T/fake/o1"; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
+check "no wrong promises" 'grep -q "whether this mod or Native DLSS Support does it" "$T/fake/o1" && ! grep -q "ripple fix applied" "$T/fake/o1" && ! grep -q "back to its original" "$T/out"'
 
 echo
 echo "passed $PASS, failed $FAIL"

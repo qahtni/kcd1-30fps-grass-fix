@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.2.2
+
+The fixes for grass and water themselves are unchanged. All of this came out of a review of the whole code.
+
+- Windows installer and uninstaller: folders with a `%` in the path work, for the game (dragged, Steam, GOG, Epic) and for the extracted archive ("damaged" before). An archive extracted into the game folder is recognised. Read-only files are replaced and deleted. The uninstaller stops with an error when `version.dll` could not be deleted.
+- Linux installer and uninstaller, copies that Steam does not start (Heroic, Lutris): the installer wrote the setting into Steam and said "Done", but the fix did not load; it now says what to set in Heroic or Lutris. Uninstalling such a copy removed the settings that the Steam copy's plugins need; it leaves Steam alone now.
+- Linux: the check for a Proton that is still closing never matched (Proton writes its folder with a slash at the end), and the waits did not wait. The setting could be lost when the installer ran right after the game.
+- Windows: a dragged folder that is not the game gives an error; before, another copy of the game that was found through Steam, GOG or Epic was changed in its place.
+- All installers: Kingdom Come: Deliverance II is no longer taken for the game (GOG, Epic and Heroic installs next to each other). A comma in an Epic path and other letters in a Heroic path (`\u00fc`) work.
+- Linux: a game folder, `Bin` or `Win64` that is a link works; the uninstaller no longer overlooks other plugins behind such a link.
+- Linux launch options: a second Steam account that never started a game no longer causes "not added"; a grouped setting like `version,dinput8=n,b` is accepted; with a different setting the installer shows a complete line to type in; unusual quoting is left alone instead of being damaged.
+- `KCDGrassWater.ini` is read in every form Notepad and PowerShell save it in (UTF-8 with BOM, both kinds of UTF-16), and `Mode 0` or a tab work too. When Native DLSS Support does the ripples, the log says how to turn them off.
+- A `KCDGrassWater.cmd` that cannot be deleted is no longer run five times a second, and one that is still being written is no longer lost.
+- Uninstallers: the loader stays when another plugin lies in a folder below `scripts`, `plugins` or `update`. Windows: Steam is also found when the installer runs as another administrator.
+- Linux launch options: options without `%command%`, two `WINEDLLOVERRIDES` and a damaged letter in Steam's file are handled; an old account that cannot be set no longer makes the result "not added".
+- The patched memory pages stay writable: two mods that patch the same page at the same moment could have crashed the game (found by reading, never seen).
+- The uninstaller in the game folder works on that folder only. When the game was gone from there, it could go on to another copy.
+- Linux: with two Steam copies of the game, uninstalling one leaves the Steam settings for the other, also when that one is on a drive (SD card) that is not connected. Plugin folders are found in any case (`Scripts`).
+- Linux launch options: a `WINEDLLOVERRIDES` inside quotes is left alone (it could break the line), and so are options with several commands (`cd ... && ... %command%`), where the setting would go to the wrong command; the installer shows the whole line to enter. When another setting for `version.dll` wins, the installer says that the fix will not load, and it no longer suggests a line that drops your other options.
+- Installers: a plugin file that is a link into another place no longer changes that place, and a different `version.dll` of the same size is left alone on Windows.
+- Water: every address read from the game's code is checked before it is used, so an unknown game version cannot crash there. When another plugin hooks the same place at the same moment, its hook stays.
+- Built with `-fno-strict-aliasing`, so the compiler cannot reorder reads of the game's memory (no wrong value was seen), and with unwind information, so crash reports show the right callers.
+- Source: the common work of a plugin (log, files, memory, code search) is separate from the grass and water code now (`src/kcd_*.h`, `src/grass.h`). Nothing changes in the game.
+- Tests: the new grass code is run natively by `src/test_all.sh`, four more altered copies of the game DLL, the settings file in all its forms, 48 more Linux installer tests, and the first tests of the Windows installers.
+
 ## 1.2.1 (2026-12-26)
 
 - Fixed: below 40 fps the water part made the ripples less even than the game itself (at 30 fps two big moves, then a small one). The blend now never moves on by more than one ripple step per frame: below 40 fps the ripples move as evenly as without the mod, and around 40 fps there is no jump between the two. Above 40 fps nothing changes. The grass part is unchanged.

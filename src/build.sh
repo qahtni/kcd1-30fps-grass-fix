@@ -15,8 +15,8 @@ if [ $# -ge 1 ]; then
   "${PYTHON:-python3}" -I water/gen_sig.py "$1" water/sig.h
 fi
 x86_64-w64-mingw32-windres version.rc -O coff -o out/version.res
-x86_64-w64-mingw32-gcc -O2 -s -Wall -Wextra -ffreestanding -fno-builtin -fno-stack-protector \
-  -fno-asynchronous-unwind-tables -fno-tree-loop-distribute-patterns -fno-ident -mno-stack-arg-probe \
+x86_64-w64-mingw32-gcc -O2 -s -Wall -Wextra -ffreestanding -fno-builtin -fno-strict-aliasing -fno-stack-protector \
+  -fasynchronous-unwind-tables -fno-tree-loop-distribute-patterns -fno-ident -mno-stack-arg-probe \
   -shared -nostdlib -nostartfiles -Wl,-e,DllMain -Wl,--dynamicbase,--nxcompat,--high-entropy-va \
   -Wl,--no-insert-timestamp -Wl,--exclude-all-symbols -o out/KCDGrassWater.asi plugin.c water/kcd_water.c out/version.res -lkernel32
 x86_64-w64-mingw32-gcc -O1 -Wall -static -o out/test_asi.exe test_asi.c
