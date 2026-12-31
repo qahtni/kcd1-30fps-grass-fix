@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem 30 FPS Grass and Water Fix 1.2.2 - installer for Windows.
+rem 30 FPS Grass and Water Fix 1.2.3 - installer for Windows.
 rem Double-click it in the extracted archive, wherever that is (for example Downloads).
 rem It finds the game itself: in every Steam library, else in the GOG Galaxy and Epic default
 rem folders. To pick a folder yourself, drag the game folder onto this file.
@@ -21,7 +21,7 @@ set "UAL_SIZE=@UAL_SIZE@"
 set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
-echo 30 FPS Grass ^& Water Fix 1.2.2 - install
+echo 30 FPS Grass ^& Water Fix 1.2.3 - install
 call :findgame
 if not defined GAME goto :nogame
 echo Game folder: "%GAME%"
@@ -47,12 +47,16 @@ if exist "%B%\KCDWater.asi" (set "ERR=Could not delete the old %BN%\KCDWater.asi
 if defined OLD echo Old version: KCDGrassFix.asi and KCDWater.asi removed, the new plugin replaces both.
 if exist "%B%\KCDDLSS.asi" echo Native DLSS Support is installed and contains the grass fix too, newer versions also the water fix. That is fine: only one of them does it.
 if not exist "%B%\version.dll" goto :loader
+rem a link to a file that is gone counts as "exist" and has size 0: that is no loader (a link to a good file has size 0 too, but can be read)
+for %%F in ("%B%\version.dll") do if "%%~zF"=="0" type "%B%\version.dll" >nul 2>nul || goto :loader
 rem the size first: with a completely different file fc takes long
 for %%F in ("%B%\version.dll") do if not "%%~zF"=="%UAL_SIZE%" goto :foreign
 fc /b "%SELF%\install\version.dll" "%B%\version.dll" >nul 2>nul || goto :foreign
 echo Loader: %BN%\version.dll is already there (Ultimate ASI Loader).
 goto :uninstaller
 :loader
+rem delete first: a link into another place would be written through
+del /f /q "%B%\version.dll" "%B%\Ultimate-ASI-Loader-LICENSE.txt" 2>nul
 copy /y /b "%SELF%\install\version.dll" "%B%\version.dll" >nul || goto :copyfail
 copy /y "%SELF%\install\Ultimate-ASI-Loader-LICENSE.txt" "%B%\Ultimate-ASI-Loader-LICENSE.txt" >nul 2>nul
 echo Loader: %BN%\version.dll copied (Ultimate ASI Loader).
@@ -62,7 +66,7 @@ echo Loader: %BN%\version.dll is already there and is a different file. Left alo
 echo         If it is an ASI loader, the fix loads through it. Check %BN%\KCDGrassWater.log after a start.
 
 :uninstaller
-del /q "%GAME%\30FPSGrassFix-Uninstall.bat" 2>nul
+del /f /q "%GAME%\30FPSGrassFix-Uninstall.bat" "%GAME%\30FPSGrassWaterFix-Uninstall.bat" 2>nul
 copy /y "%SELF%\Uninstall-Windows.bat" "%GAME%\30FPSGrassWaterFix-Uninstall.bat" >nul && echo Uninstaller copied to the game folder: 30FPSGrassWaterFix-Uninstall.bat
 echo.
 echo Done. No launch options are needed on Windows. Start the game.

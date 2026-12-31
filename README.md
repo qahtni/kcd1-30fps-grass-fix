@@ -14,7 +14,7 @@ How it works in detail: [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
 ## Download
 
-`30FPSGrassWaterFix-1.2.2.7z` from the [Releases page](https://github.com/qahtni/kcd1-30fps-grass-fix/releases/latest) or [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance/mods/2457). It contains:
+`30FPSGrassWaterFix-1.2.3.7z` from the [Releases page](https://github.com/qahtni/kcd1-30fps-grass-fix/releases/latest) or [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance/mods/2457). It contains:
 
 - `install/KCDGrassWater.asi`: the fix, one plugin for grass and water. When the game starts it finds the grass and the ripple code in `WHGame.dll` and adds the blend, in memory only. No game file is changed.
 - `install/version.dll`: [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) 10.0.2 by ThirteenAG (MIT license, included). It loads `.asi` plugins.
@@ -81,9 +81,9 @@ Needs mingw-w64 (the release was built with x86_64-w64-mingw32-gcc 13 and GNU ld
 src/build.sh                                   # -> src/out/KCDGrassWater.asi and src/out/test_asi.exe
 src/build.sh /path/to/WHGame.dll               # same, but first regenerate src/sig.h and src/water/sig.h from your stock Steam 1.9.8 WHGame.dll
 src/test_all.sh /path/to/WHGame.dll /scratch/folder   # the grass code natively, then 20 offline cases under Wine, with altered copies of the DLL (24 with the old plugins)
-release/build_release.sh /path/to/dinput8.dll /path/to/UAL-LICENSE   # -> dist/30FPSGrassWaterFix-1.2.2.7z
-bash release/test_linux_install.sh dist/single/30FPSGrassWaterFix    # 82 installer tests against fake Steam setups
-powershell -ExecutionPolicy Bypass -File release\test_windows_install.ps1 EXTRACTED_FOLDER   # on Windows: 30 installer tests in TEMP
+release/build_release.sh /path/to/dinput8.dll /path/to/UAL-LICENSE   # -> dist/30FPSGrassWaterFix-1.2.3.7z
+bash release/test_linux_install.sh dist/single/30FPSGrassWaterFix    # 83 installer tests against fake Steam setups
+powershell -ExecutionPolicy Bypass -File release\test_windows_install.ps1 EXTRACTED_FOLDER   # on Windows: 33 installer tests in TEMP
 ```
 
 `build_release.sh` takes `dinput8.dll` from `Ultimate-ASI-Loader-NoPDB_x64.zip` of [Ultimate ASI Loader v10.0.2](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/tag/v10.0.2) and that project's license file; neither is stored in this repository.

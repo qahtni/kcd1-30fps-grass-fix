@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 30 FPS Grass & Water Fix 1.2.2 - uninstaller for Steam Deck / Linux (Proton).
+# 30 FPS Grass & Water Fix 1.2.3 - uninstaller for Steam Deck / Linux (Proton).
 #   bash 30FPSGrassWaterFix-Uninstall.sh       (in the game folder, put there by the installer)
 #   bash Uninstall-Linux-SteamDeck.sh [game folder] (in the extracted archive)
 # What it does (nothing else):
@@ -24,7 +24,7 @@ die() { echo; echo "ERROR: $*"; echo "Nothing more was changed."; exit 1; }
 @KCD_COMMON@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "30 FPS Grass & Water Fix 1.2.2 - uninstall"
+echo "30 FPS Grass & Water Fix 1.2.3 - uninstall"
 # the copy in the game folder works on that folder only: it must never go on to another copy of the game
 [ $# = 0 ] && [ "$(basename "$0")" = 30FPSGrassWaterFix-Uninstall.sh ] && set -- "$SELF"
 if [ $# -ge 1 ]; then

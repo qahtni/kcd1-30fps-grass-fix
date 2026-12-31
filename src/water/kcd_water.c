@@ -59,6 +59,7 @@ static void log_f(double v)   /* 3 decimals */
 #define LOG(...) do { EnterCriticalSection(&g_cs); g_len = 0; __VA_ARGS__; g_line[g_len] = 0; water_log(g_line); LeaveCriticalSection(&g_cs); } while (0)
 #define readable(p, n) water_readable(p, n)
 
+#include "../kcd_guard.h"
 #include "../kcd_near.h"   /* the links next to the folder of this file, in each mod */
 #include "../kcd_same.h"
 #include "../kcd_le32.h"
@@ -287,12 +288,14 @@ static int hook_install(void)
     g_tramp = (PFN_Render)(void *)page;
     jmp[0] = 0xE9; put32(jmp + 1, (INT64)(ULONG_PTR)(page + 32) - (INT64)(ULONG_PTR)(fn + 5)); jmp[5] = 0x90; jmp[6] = 0x90;
     if (!VirtualProtect(fn, 7, PAGE_EXECUTE_READWRITE, &old)) { g_tramp = NULL; LOG(log_s("hook: cannot write: nothing changed")); return 0; }
+    guard_on(fn, 7);   /* an older plugin may lock the page again right now */
     if (!((ULONG_PTR)fn & 1)) {   /* a thread arriving meanwhile spins on "jmp $" instead of running half-written code */
-        if (InterlockedCompareExchange16((volatile SHORT *)(void *)fn, (SHORT)0xFEEB, (SHORT)0x8B48) != (SHORT)0x8B48) { g_tramp = NULL; LOG(log_s("hook: another plugin was faster: nothing changed")); return 0; }
+        if (InterlockedCompareExchange16((volatile SHORT *)(void *)fn, (SHORT)0xFEEB, (SHORT)0x8B48) != (SHORT)0x8B48) { guard_off(); g_tramp = NULL; LOG(log_s("hook: another plugin was faster: nothing changed")); return 0; }
         FlushInstructionCache(GetCurrentProcess(), fn, 7);
         memcpy(fn + 2, jmp + 2, 5); FlushInstructionCache(GetCurrentProcess(), fn, 7);
         *(volatile WORD *)fn = (WORD)(jmp[0] | (jmp[1] << 8));
     } else memcpy(fn, jmp, 7);
+    guard_off();
     FlushInstructionCache(GetCurrentProcess(), fn, 7);   /* the page stays writable: another mod that patches it at this moment would crash if it were locked again under its hands */
     LOG(log_s("hook installed at WHGame.dll+"); log_x((ULONG_PTR)(fn - g_base)); log_s(", stub page "); log_x((ULONG_PTR)page));
     return 1;
@@ -303,7 +306,7 @@ static int a1_write(BYTE v)
     if (!g_a1_ok || (E.a1_site[0] != 0x75 && E.a1_site[0] != 0xEB) || E.a1_site[1] != 0x33) return 0;
     if (E.a1_site[0] == v) { if (v == 0x75) g_a1_mine = 0; return 1; }
     if (!VirtualProtect(E.a1_site, 1, PAGE_EXECUTE_READWRITE, &old)) return 0;
-    *(volatile BYTE *)E.a1_site = v; g_a1_mine = v == 0xEB; FlushInstructionCache(GetCurrentProcess(), E.a1_site, 2);
+    guard_on(E.a1_site, 1); *(volatile BYTE *)E.a1_site = v; guard_off(); g_a1_mine = v == 0xEB; FlushInstructionCache(GetCurrentProcess(), E.a1_site, 2);
     return 1;
 }
 

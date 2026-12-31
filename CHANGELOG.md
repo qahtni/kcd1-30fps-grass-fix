@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.2.2
+## 1.2.3 (2026-12-31)
+
+- Mac with CrossOver and D3DMetal: the ripple fix switched itself off there, because Windows calls report D3DMetal's memory as free. It asks in another way now. Seen working on a Mac with a test build that has the same fix; this release itself has not been checked on a Mac yet. Nothing changes on Windows and Linux.
+- Next to older plugins: a plugin that locks a page of the game's code again after its own change could crash the game at the start, when this plugin was writing to the same page at that moment. The write is repeated now. 1.2.2 had closed only the other half (this plugin locking a page under another one).
+- Installers: the uninstaller in the game folder and the loader's licence file, when they were links into another place, were written through into that place. They are replaced now, as the plugin and the loader were in 1.2.2 already.
+- Windows installer: a `version.dll` that is a link to a file that no longer exists was taken for another loader and left alone, so the fix did not load. It is replaced now.
+
+## 1.2.2 (2026-12-30)
 
 The fixes for grass and water themselves are unchanged. All of this came out of a review of the whole code.
 

@@ -1,5 +1,6 @@
 #ifndef KCD_JUMP_H
 #define KCD_JUMP_H
+#include "kcd_guard.h"
 #include "kcd_le32.h"
 /* Needs memcpy (kcd_rt.h). */
 /* Set the 32-bit distance of the jmp/call (E8, E9) at 'at' so that it goes to 'to'. 0 = out of reach, nothing written. */
@@ -16,7 +17,7 @@ static int code_write(BYTE *at, const BYTE *bytes, SIZE_T n)
 {
     DWORD old;
     if (!VirtualProtect(at, n, PAGE_EXECUTE_READWRITE, &old)) return 0;
-    memcpy(at, bytes, n);
+    guard_on(at, n); memcpy(at, bytes, n); guard_off();   /* an older plugin may lock the page again right now */
     FlushInstructionCache(GetCurrentProcess(), at, n);
     return 1;
 }

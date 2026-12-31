@@ -18,7 +18,7 @@
 #include <windows.h>
 #include "water/water.h"
 
-#define TITLE "30 FPS Grass & Water Fix 1.2.2 (KCDGrassWater)"
+#define TITLE "30 FPS Grass & Water Fix 1.2.3 (KCDGrassWater)"
 
 #include "kcd_rt.h"
 #include "kcd_same.h"

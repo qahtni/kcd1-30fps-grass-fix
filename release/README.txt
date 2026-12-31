@@ -1,4 +1,4 @@
-30 FPS GRASS & WATER FIX 1.2.2
+30 FPS GRASS & WATER FIX 1.2.3
 High Framerate Water and Grass
 Kingdom Come: Deliverance (Steam, 1.9.8)
 Author: mrtaxerman
@@ -131,6 +131,15 @@ GOOD TO KNOW
   game then shows its own ripples.
 
 CHANGES
+1.2.3
+- Mac with CrossOver (D3DMetal): the ripple fix switched itself off there. This
+  version has a fix. It worked in a test build; this release itself has not
+  been checked on a Mac yet. Nothing changes on Windows and Linux.
+- Closed a rare crash at the start of the game next to older plugins that
+  change the same place in the game's code at the same moment.
+- Installers: a file that is a link into another place (a mod manager's
+  folder) is replaced in every case, the other place is not changed.
+
 1.2.2
 - Installers: Kingdom Come: Deliverance II is not taken for the game any more.
 - Installers: the game is found when its path has a % in it, when its folder

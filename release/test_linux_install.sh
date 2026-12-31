@@ -341,6 +341,9 @@ echo "34. files that are links into another place"
 setup; echo mine > "$T/lib2/a"; echo mine > "$T/lib2/b"; ln "$T/lib2/a" "$B/KCDGrassWater.asi"; run "$PKG/Install-Linux-SteamDeck.sh"; R1=$RC; ln -sf "$T/lib2/b" "$B/KCDGrassWater.asi"; run "$PKG/Install-Linux-SteamDeck.sh"
 check "the other place is not changed" '[ $R1 = 0 ] && [ $RC = 0 ] && [ "$(cat "$T/lib2/a" "$T/lib2/b" | tr -d "\n")" = minemine ] && [ ! -L "$B/KCDGrassWater.asi" ]'
 
+setup; for f in c d; do echo mine > "$T/lib2/$f"; done; ln -s "$T/lib2/c" "$B/Ultimate-ASI-Loader-LICENSE.txt"; ln "$T/lib2/d" "$GAME/30FPSGrassWaterFix-Uninstall.sh"; ln -s "$T/lib2/gone" "$B/version.dll"; run "$PKG/Install-Linux-SteamDeck.sh"
+check "licence, uninstaller and a loader link to a missing file: replaced, the other place is not changed" '[ $RC = 0 ] && [ "$(cat "$T/lib2/c" "$T/lib2/d" | tr -d "\n")" = minemine ] && [ ! -e "$T/lib2/gone" ] && [ ! -L "$B/version.dll" ] && [ -f "$B/version.dll" ] && [ "$(wc -c < "$GAME/30FPSGrassWaterFix-Uninstall.sh")" -gt 1000 ]'
+
 echo "35. last line next to Native DLSS Support"
 setup; echo d > "$B/KCDDLSS.asi"; run "$PKG/Install-Linux-SteamDeck.sh"; cp "$T/out" "$T/fake/o1"; run "$GAME/30FPSGrassWaterFix-Uninstall.sh"
 check "no wrong promises" 'grep -q "whether this mod or Native DLSS Support does it" "$T/fake/o1" && ! grep -q "ripple fix applied" "$T/fake/o1" && ! grep -q "back to its original" "$T/out"'

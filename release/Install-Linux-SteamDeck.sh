@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 30 FPS Grass & Water Fix 1.2.2 - installer for Steam Deck / Linux (Proton).
+# 30 FPS Grass & Water Fix 1.2.3 - installer for Steam Deck / Linux (Proton).
 #   bash Install-Linux-SteamDeck.sh [game folder]
 # Run it from the extracted archive, wherever that is (for example Downloads).
 # It finds the game itself: in every Steam library (native and Flatpak Steam, SD cards and other
@@ -36,7 +36,7 @@ die() { echo; echo "ERROR: $*"; echo "Nothing more was changed."; exit 1; }
 @KCD_COMMON@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "30 FPS Grass & Water Fix 1.2.2 - install"
+echo "30 FPS Grass & Water Fix 1.2.3 - install"
 if [ $# -ge 1 ]; then
   is_game "$1" || die "No Kingdom Come: Deliverance in $1 (it is the folder with Bin, Data and Engine)."
   GAME=$(cd "$1" && pwd -P)
@@ -77,7 +77,7 @@ if [ -e "$B/version.dll" ] && [ "$(sha "$B/version.dll")" != "$UAL_SHA" ]; then
   echo "        If it is an ASI loader, the fix loads through it. Check $BN/KCDGrassWater.log after a start."
 else
   cp --remove-destination "$SELF/install/version.dll" "$B/version.dll" || die "Could not copy version.dll to $B."
-  cp -f "$SELF/install/Ultimate-ASI-Loader-LICENSE.txt" "$B/Ultimate-ASI-Loader-LICENSE.txt" 2>/dev/null
+  cp -f --remove-destination "$SELF/install/Ultimate-ASI-Loader-LICENSE.txt" "$B/Ultimate-ASI-Loader-LICENSE.txt" 2>/dev/null
   echo "Loader: $BN/version.dll copied (Ultimate ASI Loader)."
 fi
 
@@ -164,7 +164,7 @@ else
 fi
 
 rm -f "$GAME/30FPSGrassFix-Uninstall.sh"
-cp -f "$SELF/Uninstall-Linux-SteamDeck.sh" "$GAME/30FPSGrassWaterFix-Uninstall.sh" &&
+cp -f --remove-destination "$SELF/Uninstall-Linux-SteamDeck.sh" "$GAME/30FPSGrassWaterFix-Uninstall.sh" &&
   echo "Uninstaller copied to the game folder: 30FPSGrassWaterFix-Uninstall.sh"
 echo
 if [ -e "$B/KCDDLSS.asi" ]; then
